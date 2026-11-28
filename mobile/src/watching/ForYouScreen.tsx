@@ -11,10 +11,15 @@ import { FeedPager } from './FeedPager';
 
 /**
  * The For You tab: the feed, opened at the Viewer's Resume point, or at
- * `from_episode` when another screen jumps to an Episode.
+ * `from_episode` when another screen jumps to an Episode (with `feedAt`).
  */
 export function ForYouScreen() {
-  const { from_episode: fromEpisode } = useLocalSearchParams<{ from_episode?: string }>();
+  const { from_episode: fromEpisode, jump } = useLocalSearchParams<{ from_episode?: string; jump?: string }>();
+  // Each jump loads the feed afresh, even one to the Episode it was last opened at.
+  return <ForYouFeed key={`${fromEpisode ?? 'resume'}:${jump ?? ''}`} fromEpisode={fromEpisode} />;
+}
+
+function ForYouFeed({ fromEpisode }: { fromEpisode: string | undefined }) {
   const api = useViewerApi();
   const feed = useLoad(
     useCallback(() => api.getFeed(fromEpisode ? { from_episode: Number(fromEpisode) } : {}), [api, fromEpisode]),

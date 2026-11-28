@@ -88,12 +88,16 @@ export function aFeedItem({ episode = {}, series = {}, ...overrides }: FeedItemO
   };
 }
 
-/** What POST /episodes/{id}/playback answers for a granted Episode. */
+/**
+ * What POST /episodes/{id}/playback answers for a granted Episode. The Anime
+ * Cut plays `…/episode-{id}/playlist.m3u8` and the Real Cut `…/episode-{id}-real/…`.
+ */
 export function aPlayback(episodeId: number, overrides: Partial<Playback> = {}): Playback {
+  const cut = overrides.cut ?? 'anime';
   return {
-    url: `https://bunny.test/episode-${episodeId}/playlist.m3u8`,
+    url: `https://bunny.test/episode-${episodeId}${cut === 'real' ? '-real' : ''}/playlist.m3u8`,
     expires_at: '2026-12-01T18:00:00.000000Z',
-    cut: 'anime',
+    cut,
     available_cuts: ['anime'],
     cliffhanger_at_seconds: 55,
     resume_at_seconds: 0,
@@ -111,9 +115,11 @@ export type FakeCatalogue = {
    * GET /feed's items, from the Resume point on. With `from_episode`, the feed
    * starts at that Episode instead. POST /episodes/{id}/playback answers for
    * these: `aPlayback` when granted, 402 with the Paywall when locked, else 404.
+   * Like the backend, playback plays the Cut asked for (else the Viewer's
+   * preferred Cut) when it is one of `available_cuts`, and otherwise the first.
    */
   feed?: FeedItem[];
-  /** Overrides playback's answer for a granted Episode, by Episode id. */
+  /** Overrides playback's answer for a granted Episode, by Episode id (e.g. `available_cuts`). */
   playback?: Record<number, Partial<Playback>>;
 };
 
@@ -178,8 +184,8 @@ export function createFakeApi({ discover = [], series = [], feed = [], playback 
       return { items: start === -1 ? feed : feed.slice(start) };
     }),
 
-    startPlayback: jest.fn(async (token: string, episodeId: number, _body: PlaybackRequest = {}) => {
-      viewerFor(token);
+    startPlayback: jest.fn(async (token: string, episodeId: number, { cut }: PlaybackRequest = {}) => {
+      const viewer = viewerFor(token);
       const item = feed.find((candidate) => candidate.episode.id === episodeId);
       if (item?.episode.access === 'locked') {
         throw new ApiError(402, {
@@ -194,7 +200,10 @@ export function createFakeApi({ discover = [], series = [], feed = [], playback 
       if (item?.episode.access !== 'granted') {
         throw new ApiError(404, { message: 'Not Found' });
       }
-      return aPlayback(episodeId, playback[episodeId]);
+      const offered = aPlayback(episodeId, playback[episodeId]);
+      const wanted = cut ?? viewer.preferred_cut;
+      const playing = offered.available_cuts.includes(wanted) ? wanted : offered.available_cuts[0];
+      return aPlayback(episodeId, { ...playback[episodeId], cut: playing });
     }),
 
     saveProgress: jest.fn(async (token: string, _episodeId: number, _body: ProgressRequest) => {

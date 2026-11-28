@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\EpisodeVoteController;
 use App\Http\Controllers\Api\V1\FeedController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\PlaybackController;
+use App\Http\Controllers\Api\V1\ReminderController;
 use App\Http\Controllers\Api\V1\SeriesController;
 use App\Http\Controllers\Api\V1\ViewerController;
 use App\Http\Controllers\Api\V1\WatchProgressController;
@@ -31,5 +32,8 @@ Route::prefix('v1')->group(function () {
 
         Route::get('episodes/{episode}/vote', [EpisodeVoteController::class, 'show']);
         Route::post('votes/{vote}/ballots', [BallotController::class, 'store']);
+
+        Route::put('series/{series}/reminder', [ReminderController::class, 'update']);
+        Route::delete('series/{series}/reminder', [ReminderController::class, 'destroy']);
     });
 });

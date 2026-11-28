@@ -33,9 +33,12 @@ class SeriesCardResource extends JsonResource
             'poster_url' => $this->posterUrl(),
             'episode_count' => $this->dropped_episodes_count,
             'free_episode_count' => $this->free_episode_count,
-            // My List (ticket 07) and Reminders (ticket 09) fill these in.
+            // My List (ticket 07) fills this in.
             'saved' => false,
-            'reminded' => false,
+            // Loaded with `Series::remindedBy($viewer)`. Without it (the feed,
+            // which lists only Live Series) it is false: Reminders are only set
+            // on Coming soon Series, and go once the Series goes Live.
+            'reminded' => (bool) ($this->reminded ?? false),
         ];
     }
 }

@@ -37,6 +37,11 @@ return [
         'token_key' => env('BUNNY_STREAM_TOKEN_KEY'),
     ],
 
+    // Expo's push service sends Reminder and "Your ending dropped" pushes. See backend/.env.example.
+    'expo' => [
+        'access_token' => env('EXPO_ACCESS_TOKEN'),
+    ],
+
     // Meta ads attribution. The web landing page loads the Pixel only when it's set.
     'meta' => [
         'pixel_id' => env('META_PIXEL_ID'),

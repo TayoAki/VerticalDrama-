@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Integrations\Bunny\BunnyStream;
 use App\Integrations\Bunny\FakeBunnyStream;
+use App\Integrations\Expo\ExpoPush;
+use App\Integrations\Expo\FakeExpoPush;
 use App\Models\Viewer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -31,4 +33,12 @@ function actingAsViewer(?Viewer $viewer = null): Viewer
 function bunny(): FakeBunnyStream
 {
     return app(BunnyStream::class);
+}
+
+/**
+ * The fake Expo push service every test runs against (bound in TestCase).
+ */
+function expoPush(): FakeExpoPush
+{
+    return app(ExpoPush::class);
 }

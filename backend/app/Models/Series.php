@@ -84,6 +84,27 @@ class Series extends Model
     }
 
     /**
+     * Viewers' Reminders to be notified when this Series goes Live.
+     *
+     * @return HasMany<Reminder, $this>
+     */
+    public function reminders(): HasMany
+    {
+        return $this->hasMany(Reminder::class);
+    }
+
+    /**
+     * For `withExists`/`loadExists`: adds `reminded`, whether the Viewer has a
+     * Reminder on the Series, which `SeriesCardResource` shows.
+     *
+     * @return array<string, callable>
+     */
+    public static function remindedBy(Viewer $viewer): array
+    {
+        return ['reminders as reminded' => fn ($query) => $query->whereBelongsTo($viewer)];
+    }
+
+    /**
      * @return BelongsTo<Partner, $this>
      */
     public function partner(): BelongsTo

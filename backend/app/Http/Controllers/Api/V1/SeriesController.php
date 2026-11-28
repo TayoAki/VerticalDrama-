@@ -20,7 +20,7 @@ final class SeriesController extends Controller
             'partner',
             'droppedEpisodes.cuts',
             'droppedEpisodes.watchProgress' => fn ($query) => $query->whereBelongsTo($viewer),
-        ])->loadCount('droppedEpisodes');
+        ])->loadCount('droppedEpisodes')->loadExists(Series::remindedBy($viewer));
 
         return response()->json([
             'series' => SeriesDetailResource::make($series),

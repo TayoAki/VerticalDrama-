@@ -133,11 +133,20 @@ export type RegisterViewerResponse = { viewer: Viewer; token: string };
 
 /** GET /me, PATCH /me */
 export type MeResponse = { viewer: Viewer };
-export type UpdateMeRequest = { preferred_cut: CutKind };
+/** PATCH /me changes only the settings it names. */
+export type UpdateMeRequest = { preferred_cut?: CutKind };
 
-/** POST /auth/apple */
+/** DELETE /me → 204: deletes the account (soft-deletes and anonymises the Viewer, revokes every token). */
+
+/**
+ * POST /auth/apple → 200 | 422 (a token Apple didn't issue) | 409 (signed in
+ * with another Apple ID) | 503 (Apple unreachable). The Viewer is this phone's
+ * own, or the one the Apple ID was already linked to, which it merged into.
+ */
 export type SignInWithAppleRequest = { identity_token: string; authorization_code?: string };
 export type SignInWithAppleResponse = { viewer: Viewer; token: string };
+
+/** POST /auth/sign-out → 204: revokes this phone's token. */
 
 /** POST /me/plus/refresh */
 export type RefreshPlusResponse = { viewer: Viewer };
@@ -196,8 +205,11 @@ export type ReminderResponse = { reminded: boolean };
 /** PUT /push-tokens → 204; DELETE /push-tokens/{token} → 204 */
 export type PushTokenRequest = { token: string; platform: Platform };
 
-/** POST /episodes/{id}/reports → 201 */
+/** POST /episodes/{id}/reports → 201 | 404 (an Episode nobody can see) */
 export type ReportRequest = { reason: ReportReason; details?: string };
+export type ReportStatus = 'open' | 'resolved' | 'dismissed';
+export type Report = { id: number; episode_id: number; reason: ReportReason; details: string | null; status: ReportStatus };
+export type ReportResponse = { report: Report };
 
 /** The body of a 422 response. */
 export type ValidationErrorBody = {

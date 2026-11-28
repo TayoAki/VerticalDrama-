@@ -15,8 +15,12 @@ import type {
   RefreshPlusResponse,
   RegisterViewerRequest,
   RegisterViewerResponse,
+  ReportRequest,
+  ReportResponse,
   SaveResponse,
   SeriesResponse,
+  SignInWithAppleRequest,
+  SignInWithAppleResponse,
   UpdateMeRequest,
 } from './types';
 
@@ -115,6 +119,18 @@ export function createApiClient({ baseUrl, fetch: send = fetch }: { baseUrl: str
 
     removeFromContinueWatching: (token: string, seriesId: number) =>
       request<void>('DELETE', `/continue-watching/${seriesId}`, { token }),
+
+    /** Rejects with an `ApiError` of status 422 (Apple didn't issue the token), 409 (signed in as another Apple ID) or 503. */
+    signInWithApple: (token: string, body: SignInWithAppleRequest) =>
+      request<SignInWithAppleResponse>('POST', '/auth/apple', { token, body }),
+
+    signOut: (token: string) => request<void>('POST', '/auth/sign-out', { token }),
+
+    deleteMe: (token: string) => request<void>('DELETE', '/me', { token }),
+
+    /** Rejects with an `ApiError` of status 404 for an Episode nobody can see. */
+    reportEpisode: (token: string, episodeId: number, body: ReportRequest) =>
+      request<ReportResponse>('POST', `/episodes/${episodeId}/reports`, { token, body }),
   };
 }
 

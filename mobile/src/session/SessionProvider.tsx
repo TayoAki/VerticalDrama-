@@ -2,7 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { Viewer } from '@/api/types';
+import type { SignInWithAppleResponse, Viewer } from '@/api/types';
 import { useApi, usePurchases, useStorage } from '@/boundaries/AppProviders';
 import { colors } from '@/theme';
 
@@ -14,6 +14,10 @@ type Session = {
   viewer: Viewer | null;
   /** Replaces the current Viewer with a newer copy from the API, e.g. after POST /me/plus/refresh. */
   setViewer: (viewer: Viewer) => void;
+  /** Makes this phone the Viewer Sign in with Apple answered with, under its new token. */
+  switchViewer: (signedIn: SignInWithAppleResponse) => Promise<void>;
+  /** Makes this phone a new anonymous Viewer: after signing out or deleting the account. */
+  startOver: () => Promise<Viewer>;
   api: ViewerApi;
 };
 
@@ -88,7 +92,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [session, viewerApi, setViewer, attempt]);
 
-  const value = useMemo(() => ({ viewer, setViewer, api: viewerApi }), [viewer, setViewer, viewerApi]);
+  const switchViewer = useCallback(
+    async ({ viewer: signedIn, token }: SignInWithAppleResponse) => {
+      await session.adopt(token);
+      setViewer(signedIn);
+    },
+    [session, setViewer],
+  );
+  const startOver = useCallback(async () => {
+    const fresh = await session.startOver();
+    setViewer(fresh);
+    return fresh;
+  }, [session, setViewer]);
+
+  const value = useMemo(
+    () => ({ viewer, setViewer, switchViewer, startOver, api: viewerApi }),
+    [viewer, setViewer, switchViewer, startOver, viewerApi],
+  );
 
   if (launch === 'failed') {
     return (

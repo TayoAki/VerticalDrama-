@@ -1,5 +1,13 @@
 import type { ApiClient } from '@/api/client';
-import type { CastBallotRequest, FeedQuery, PlaybackRequest, ProgressRequest, UpdateMeRequest } from '@/api/types';
+import type {
+  CastBallotRequest,
+  FeedQuery,
+  PlaybackRequest,
+  ProgressRequest,
+  ReportRequest,
+  SignInWithAppleRequest,
+  UpdateMeRequest,
+} from '@/api/types';
 
 import type { ViewerSession } from './viewer-session';
 
@@ -31,6 +39,11 @@ export function createViewerApi(api: ApiClient, { authorized }: Pick<ViewerSessi
     getContinueWatching: () => authorized((token) => api.getContinueWatching(token)),
     removeFromContinueWatching: (seriesId: number) =>
       authorized((token) => api.removeFromContinueWatching(token, seriesId)),
+    signInWithApple: (body: SignInWithAppleRequest) => authorized((token) => api.signInWithApple(token, body)),
+    signOut: () => authorized((token) => api.signOut(token)),
+    deleteMe: () => authorized((token) => api.deleteMe(token)),
+    reportEpisode: (episodeId: number, body: ReportRequest) =>
+      authorized((token) => api.reportEpisode(token, episodeId, body)),
   };
 }
 

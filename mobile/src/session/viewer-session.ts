@@ -55,6 +55,31 @@ export function createViewerSession({ api, storage, platform, newInstallId }: De
     },
 
     /**
+     * Uses a token the API issued for the Viewer this phone now is: after Sign
+     * in with Apple, which may have merged it into another Viewer.
+     */
+    async adopt(issued: string): Promise<void> {
+      await storage.setItem('viewer_token', issued);
+      token = issued;
+    },
+
+    /**
+     * Makes this phone a new anonymous Viewer, under a new install id, after
+     * signing out or deleting the account. The old install id can belong to a
+     * signed-in Viewer, so registering it again would sign the phone back in.
+     */
+    async startOver(): Promise<Viewer> {
+      await storage.setItem('install_id', newInstallId());
+      token = null;
+      // Not `register()`: one under way would register the old install id.
+      const starting = registerInstall().finally(() => {
+        registering = null;
+      });
+      registering = starting;
+      return (await starting).viewer;
+    },
+
+    /**
      * Calls the API as this Viewer. If the token is rejected, retries once with
      * a new one: the token another call already got in its place, or else one
      * from registering again.

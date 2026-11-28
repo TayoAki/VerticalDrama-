@@ -3,6 +3,8 @@ import { Platform } from 'react-native';
 
 import { createApiClient, type ApiClient } from '@/api/client';
 
+import { noAppleSignIn, type AppleSignIn } from './apple-sign-in';
+import { expoAppleSignIn } from './expo-apple-sign-in';
 import { createExpoVideoPlayer } from './expo-video-player';
 import { noDeferredLinks, type Links } from './links';
 import { metaDeferredLinks } from './meta-deferred-links';
@@ -20,6 +22,7 @@ export type Boundaries = {
   player: Player;
   push: Push;
   links: Links;
+  appleSignIn: AppleSignIn;
 };
 
 const BoundariesContext = createContext<Partial<Boundaries> | null>(null);
@@ -71,6 +74,8 @@ export function AppProviders({ overrides = {}, children }: { overrides?: Partial
       player: overrides.player ?? defaultPlayer(),
       purchases: overrides.purchases ?? defaultPurchases(),
       links: overrides.links ?? defaultLinks(),
+      // Sign in with Apple exists on iOS only.
+      appleSignIn: overrides.appleSignIn ?? (Platform.OS === 'ios' ? expoAppleSignIn : noAppleSignIn),
     }),
     [overrides],
   );
@@ -97,3 +102,4 @@ export const usePurchases = () => useBoundary('purchases');
 export const usePlayer = () => useBoundary('player');
 export const usePush = () => useBoundary('push');
 export const useLinks = () => useBoundary('links');
+export const useAppleSignIn = () => useBoundary('appleSignIn');

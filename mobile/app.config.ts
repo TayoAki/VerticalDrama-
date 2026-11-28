@@ -67,6 +67,8 @@ const ios: ExpoConfig['ios'] = {
   },
   // Universal links: Episode links open the app (needs the Associated Domains capability).
   associatedDomains: claimsLinks ? [`applinks:${linkHost}`] : undefined,
+  // Sign in with Apple in Settings (the App ID needs the capability; EAS syncs it).
+  usesAppleSignIn: true,
 };
 
 const android: ExpoConfig['android'] = {
@@ -110,6 +112,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-font',
     'expo-asset',
     'expo-video',
+    'expo-apple-authentication',
     ...facebookPlugin,
   ],
   // Keeps extra.eas.projectId, which `eas init` writes to app.json.

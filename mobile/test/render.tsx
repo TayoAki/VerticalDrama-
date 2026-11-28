@@ -4,6 +4,7 @@ import type { Boundaries } from '@/boundaries/AppProviders';
 import { createMemoryStorage } from '@/boundaries/storage';
 import { Root } from '@/Root';
 
+import { createFakeAppleSignIn } from './fake-apple-sign-in';
 import { createFakeLinks } from './fake-links';
 import { createFakePlayer } from './fake-player';
 import { createFakePurchases } from './fake-purchases';
@@ -26,6 +27,7 @@ export async function renderApp({ initialUrl = '/', ...overrides }: RenderAppOpt
     player: createFakePlayer(),
     purchases: createFakePurchases(),
     links: createFakeLinks(),
+    appleSignIn: createFakeAppleSignIn(),
     ...overrides,
   };
 

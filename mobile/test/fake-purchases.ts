@@ -81,6 +81,13 @@ export function createFakePurchases({
       }
       return { status: 'restored', hasPlus: ownedPlus !== null };
     }),
+    /** Like a restore without the store's prompt: the store account's `ownedPlus` moves to the configured Viewer. */
+    syncPurchases: jest.fn(async (): Promise<void> => {
+      const viewerId = configured();
+      if (ownedPlus) {
+        revenueCat.give(viewerId, ownedPlus);
+      }
+    }),
     getManagementUrl: jest.fn(async (): Promise<string | null> => {
       configured();
       return 'https://apps.apple.com/account/subscriptions';

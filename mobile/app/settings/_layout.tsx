@@ -15,6 +15,8 @@ export default function SettingsLayout() {
     >
       <Stack.Screen name="index" options={{ title: 'Settings' }} />
       <Stack.Screen name="subscription" options={{ title: 'Subscription' }} />
+      <Stack.Screen name="notice" options={{ title: 'Fan-fiction notice' }} />
+      <Stack.Screen name="delete" options={{ title: 'Delete account' }} />
     </Stack>
   );
 }

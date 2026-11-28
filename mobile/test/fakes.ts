@@ -11,6 +11,7 @@ import type {
   Playback,
   PlaybackRequest,
   ProgressRequest,
+  ReportRequest,
   SeriesCard,
   SeriesDetail,
   SeriesResponse,
@@ -188,7 +189,21 @@ export type FakeCatalogue = {
   myList?: SeriesCard[];
   /** GET /continue-watching's items. DELETE /continue-watching/{series_id} removes one. */
   continueWatching?: ContinueWatchingItem[];
+  /**
+   * Viewers already linked to an Apple identity, by the identity's `sub`
+   * (see `createFakeAppleSignIn`), e.g. the person's Viewer from their old
+   * phone. POST /auth/apple with that identity merges this phone's Viewer into
+   * it, as the backend does: it answers with that Viewer, with the Plus that
+   * lasts longer of the two, and the old token stops working. Any other
+   * identity is linked to this phone's Viewer.
+   */
+  appleAccounts?: Record<string, Viewer>;
 };
+
+/** The identity token the fake Sign in with Apple issues for an Apple identity, which the fake API accepts. */
+export function anAppleIdentityToken(sub: string): string {
+  return `apple-identity:${sub}`;
+}
 
 /**
  * An in-memory Headcanon API that behaves like the backend: registering is
@@ -205,6 +220,7 @@ export function createFakeApi({
   votes = {},
   myList = [],
   continueWatching = [],
+  appleAccounts = {},
 }: FakeCatalogue = {}) {
   const votesByEpisode = new Map(Object.entries(votes).map(([episodeId, vote]) => [Number(episodeId), vote]));
   // Likes the Viewer changed, by Episode id, over what the feed lists.
@@ -237,6 +253,26 @@ export function createFakeApi({
   const viewerIdByInstall = new Map<string, string>();
   const viewerIdByToken = new Map<string, string>();
   let tokensIssued = 0;
+  let viewersRegistered = 0;
+  const viewerIdByAppleSub = new Map<string, string>();
+  for (const [sub, linked] of Object.entries(appleAccounts)) {
+    viewers.set(linked.id, { ...linked, signed_in: true });
+    viewerIdByAppleSub.set(sub, linked.id);
+  }
+
+  function issueToken(viewerId: string): string {
+    const token = `token-${++tokensIssued}`;
+    viewerIdByToken.set(token, viewerId);
+    return token;
+  }
+
+  function revokeTokensOf(viewerId: string, only?: string) {
+    for (const [token, owner] of viewerIdByToken) {
+      if (owner === viewerId && (only === undefined || token === only)) {
+        viewerIdByToken.delete(token);
+      }
+    }
+  }
 
   function viewerFor(token: string): Viewer {
     const viewer = viewers.get(viewerIdByToken.get(token) ?? '');
@@ -270,13 +306,11 @@ export function createFakeApi({
     registerViewer: jest.fn(async ({ install_id }: Parameters<ApiClient['registerViewer']>[0]) => {
       let id = viewerIdByInstall.get(install_id);
       if (!id) {
-        id = `viewer-${viewerIdByInstall.size + 1}`;
+        id = `viewer-${++viewersRegistered}`;
         viewerIdByInstall.set(install_id, id);
         viewers.set(id, mirrorPlus(aViewer({ id })));
       }
-      const token = `token-${++tokensIssued}`;
-      viewerIdByToken.set(token, id);
-      return { viewer: viewers.get(id)!, token };
+      return { viewer: viewers.get(id)!, token: issueToken(id) };
     }),
 
     getMe: jest.fn(async (token: string) => ({ viewer: viewerFor(token) })),
@@ -422,6 +456,62 @@ export function createFakeApi({
       viewerFor(token);
       seriesCard(seriesId);
       continuing = continuing.filter((item) => item.series.id !== seriesId);
+    }),
+
+    signInWithApple: jest.fn(async (token: string, { identity_token }: Parameters<ApiClient['signInWithApple']>[1]) => {
+      const current = viewerFor(token);
+      const sub = identity_token.startsWith('apple-identity:') ? identity_token.slice('apple-identity:'.length) : null;
+      if (!sub) {
+        throw new ApiError(422, { message: 'Sign in with Apple didn’t work. Try again.', errors: { identity_token: ['…'] } });
+      }
+      const linkedId = viewerIdByAppleSub.get(sub);
+      if (current.signed_in && linkedId !== current.id) {
+        throw new ApiError(409, { message: 'You’re signed in with another Apple ID. Sign out first.' });
+      }
+      if (linkedId === undefined || linkedId === current.id) {
+        const viewer = { ...current, signed_in: true };
+        viewers.set(viewer.id, viewer);
+        viewerIdByAppleSub.set(sub, viewer.id);
+        return { viewer, token: issueToken(viewer.id) };
+      }
+      // The merge: the linked Viewer wins and keeps whichever Plus lasts longer.
+      const [linked, merged] = [mirrorPlus(viewers.get(linkedId)!), mirrorPlus(current)];
+      const longer = (merged.plus_expires_at ?? '') > (linked.plus_expires_at ?? '') ? merged : linked;
+      const viewer: Viewer = {
+        ...linked,
+        has_plus: longer.has_plus,
+        plus_expires_at: longer.plus_expires_at,
+        plus_will_renew: longer.plus_will_renew,
+      };
+      viewers.set(viewer.id, viewer);
+      viewers.delete(current.id);
+      revokeTokensOf(current.id);
+      return { viewer, token: issueToken(viewer.id) };
+    }),
+
+    signOut: jest.fn(async (token: string) => {
+      revokeTokensOf(viewerFor(token).id, token);
+    }),
+
+    deleteMe: jest.fn(async (token: string) => {
+      const { id } = viewerFor(token);
+      viewers.delete(id);
+      revokeTokensOf(id);
+      for (const [key, owner] of [...viewerIdByInstall, ...viewerIdByAppleSub]) {
+        if (owner === id) {
+          viewerIdByInstall.delete(key);
+          viewerIdByAppleSub.delete(key);
+        }
+      }
+    }),
+
+    reportEpisode: jest.fn(async (token: string, episodeId: number, { reason, details }: ReportRequest) => {
+      viewerFor(token);
+      const item = feed.find((candidate) => candidate.episode.id === episodeId);
+      if (!item || item.episode.access === 'unavailable') {
+        throw new ApiError(404, { message: 'Not Found' });
+      }
+      return { report: { id: 1, episode_id: episodeId, reason, details: details ?? null, status: 'open' as const } };
     }),
   } satisfies ApiClient;
 }

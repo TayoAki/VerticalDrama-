@@ -34,6 +34,12 @@ export type Purchases = {
   purchase(plus: PlusPackage): Promise<PurchaseOutcome>;
   /** Restores the store account's purchases to this Viewer; `hasPlus` says whether that included Plus. */
   restore(): Promise<RestoreOutcome>;
+  /**
+   * Moves the store account's purchases to this Viewer in RevenueCat without
+   * any store prompt, after Sign in with Apple made this phone another Viewer.
+   * RevenueCat's "Transfer to new App User ID" setting makes it a TRANSFER.
+   */
+  syncPurchases(): Promise<void>;
   /** The store's page for managing the subscription, or null when RevenueCat has none. */
   getManagementUrl(): Promise<string | null>;
 };

@@ -122,8 +122,8 @@ function EpisodeInfo({ item }: { item: FeedItem }) {
 }
 
 /**
- * The right rail: like (with its count), save to My List, the episodes sheet
- * and share. Like and save show at once and roll back if the API refuses
+ * The right rail: like (with its count), save to My List, the episodes sheet,
+ * share, and More (…), whose sheet holds Report episode. Like and save show at once and roll back if the API refuses
  * them. Saving shows "Saved to My List · View" (flow 12).
  */
 function ActionRail({ item }: { item: FeedItem }) {
@@ -182,6 +182,20 @@ function ActionRail({ item }: { item: FeedItem }) {
           }
         />
         <RailButton icon="arrow-redo" label="Share" caption="Share" onPress={() => shareEpisode(item)} />
+        <RailButton
+          icon="ellipsis-horizontal"
+          label="More"
+          caption="More"
+          onPress={() =>
+            router.push({
+              pathname: '/more',
+              params: {
+                episode_id: String(item.episode.id),
+                title: `${item.series.title} · EP ${item.episode.number} · ${item.episode.title}`,
+              },
+            })
+          }
+        />
       </View>
     </>
   );

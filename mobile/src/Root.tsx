@@ -5,6 +5,15 @@ import { AppProviders, type Boundaries } from '@/boundaries/AppProviders';
 import { SessionProvider } from '@/session/SessionProvider';
 import { colors, navigationTheme } from '@/theme';
 
+/** A sheet that fits its content: the sign-in sheet and the episode's "More" sheet. */
+const sheet = {
+  presentation: 'formSheet',
+  sheetAllowedDetents: 'fitToContents',
+  sheetGrabberVisible: true,
+  sheetCornerRadius: 20,
+  contentStyle: { backgroundColor: colors.surface },
+} as const;
+
 /**
  * The app's root layout. `app/_layout.tsx` renders it with the real
  * boundaries; `test/render.tsx` renders it with fakes.
@@ -29,6 +38,8 @@ export function Root({ boundaries }: { boundaries?: Partial<Boundaries> }) {
                 contentStyle: { backgroundColor: colors.surface },
               }}
             />
+            <Stack.Screen name="sign-in" options={sheet} />
+            <Stack.Screen name="more" options={sheet} />
           </Stack>
         </SessionProvider>
       </ThemeProvider>

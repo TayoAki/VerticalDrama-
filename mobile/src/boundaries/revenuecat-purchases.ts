@@ -13,16 +13,19 @@ const PLUS_ENTITLEMENT = 'plus';
  */
 export function createRevenueCatPurchases({ apiKey }: { apiKey: string | undefined }): Purchases {
   let appUserId: string | null = null;
+  // A switch to another Viewer (logIn) that calls after it must wait for, so they act as that Viewer.
+  let switched: Promise<void> = Promise.resolve();
   // The SDK buys a package object, so keep the ones handed out by identifier.
   const packages = new Map<string, PurchasesPackage>();
 
-  function ensureConfigured() {
+  async function ensureConfigured() {
     if (!apiKey) {
       throw new Error('No RevenueCat SDK key. Set EXPO_PUBLIC_REVENUECAT_IOS_KEY and _ANDROID_KEY in mobile/.env.');
     }
     if (appUserId === null) {
       throw new Error('RevenueCat is configured once the Viewer is known.');
     }
+    await switched;
   }
 
   return {
@@ -34,19 +37,22 @@ export function createRevenueCatPurchases({ apiKey }: { apiKey: string | undefin
         RevenueCat.configure({ apiKey, appUserID: viewerId });
       } else {
         // Another Viewer on this install (Sign in with Apple can merge into one).
-        RevenueCat.logIn(viewerId).catch(() => {});
+        switched = RevenueCat.logIn(viewerId).then(
+          () => {},
+          () => {},
+        );
       }
       appUserId = viewerId;
     },
 
     async setPaywallSeries(seriesId) {
-      ensureConfigured();
+      await ensureConfigured();
       // Synced to RevenueCat with the purchase, so its events carry it.
       await RevenueCat.setAttributes({ paywall_series: String(seriesId) });
     },
 
     async getPlusPackage(): Promise<PlusPackage | null> {
-      ensureConfigured();
+      await ensureConfigured();
       const { current } = await RevenueCat.getOfferings();
       const plus = current?.weekly ?? current?.availablePackages[0];
       if (!plus) {
@@ -57,7 +63,7 @@ export function createRevenueCatPurchases({ apiKey }: { apiKey: string | undefin
     },
 
     async purchase(plus): Promise<PurchaseOutcome> {
-      ensureConfigured();
+      await ensureConfigured();
       const offered = packages.get(plus.identifier);
       if (!offered) {
         return { status: 'failed' };
@@ -77,7 +83,7 @@ export function createRevenueCatPurchases({ apiKey }: { apiKey: string | undefin
     },
 
     async restore() {
-      ensureConfigured();
+      await ensureConfigured();
       try {
         const customer = await RevenueCat.restorePurchases();
         return { status: 'restored', hasPlus: customer.entitlements.active[PLUS_ENTITLEMENT] !== undefined };
@@ -86,8 +92,13 @@ export function createRevenueCatPurchases({ apiKey }: { apiKey: string | undefin
       }
     },
 
+    async syncPurchases() {
+      await ensureConfigured();
+      await RevenueCat.syncPurchases();
+    },
+
     async getManagementUrl() {
-      ensureConfigured();
+      await ensureConfigured();
       const customer = await RevenueCat.getCustomerInfo();
       return customer.managementURL;
     },

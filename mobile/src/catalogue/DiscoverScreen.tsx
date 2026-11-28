@@ -39,7 +39,7 @@ export function DiscoverScreen() {
             <Ionicons name="bookmark" size={18} color={colors.text} />
             <Text style={styles.myListLabel}>My List</Text>
           </Pressable>
-          {/* Settings' entry point until ticket 10 decides where it lives. */}
+          {/* Settings lives here: For You stays full-screen video, and there is no profile tab. */}
           <Pressable role="button" accessibilityLabel="Settings" onPress={() => router.push('/settings')} hitSlop={12}>
             <Ionicons name="settings-outline" size={24} color={colors.text} />
           </Pressable>

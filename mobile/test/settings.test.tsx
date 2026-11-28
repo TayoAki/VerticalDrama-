@@ -1,6 +1,8 @@
 import { screen, userEvent, waitFor } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 
+import { ApiError } from '@/api/client';
+
 import { createFakePurchases, createFakeRevenueCat, type FakePlus } from './fake-purchases';
 import { createFakeApi } from './fakes';
 import { renderApp } from './render';
@@ -108,5 +110,68 @@ describe('Settings', () => {
 
     expect(await screen.findByText(message)).toBeOnTheScreen();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Subscription, Not subscribed' })).toBeOnTheScreen());
+  });
+
+  it('opens the phone’s settings for notifications', async () => {
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    await renderApp({ initialUrl: '/settings' });
+
+    await user.press(await screen.findByRole('button', { name: 'Notifications' }));
+
+    expect(openSettings).toHaveBeenCalled();
+    openSettings.mockRestore();
+  });
+
+  it('saves the default Cut to the Viewer', async () => {
+    const user = userEvent.setup();
+    const { api } = viewerWith(null);
+    await renderApp({ api, initialUrl: '/settings' });
+    expect(await screen.findByRole('radio', { name: 'Anime' })).toBeChecked();
+
+    await user.press(screen.getByRole('radio', { name: 'Real' }));
+
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Real' })).toBeChecked());
+    expect(screen.getByRole('radio', { name: 'Anime' })).not.toBeChecked();
+    expect(api.updateMe).toHaveBeenCalledWith(expect.any(String), { preferred_cut: 'real' });
+  });
+
+  it('puts the default Cut back, saying so, when it can’t be saved', async () => {
+    const { api } = viewerWith(null);
+    api.updateMe.mockRejectedValueOnce(new ApiError(500, {}));
+    const user = userEvent.setup();
+    await renderApp({ api, initialUrl: '/settings' });
+
+    await user.press(await screen.findByRole('radio', { name: 'Real' }));
+
+    expect(await screen.findByText('Couldn’t save your default Cut. Check your connection and try again.')).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: 'Anime' })).toBeChecked();
+  });
+
+  it.each([
+    ['Help', '/support'],
+    ['Terms of Use', '/terms'],
+    ['Privacy Policy', '/privacy'],
+  ])('opens %s on the web', async (row, path) => {
+    const user = userEvent.setup();
+    await renderApp({ initialUrl: '/settings' });
+
+    await user.press(await screen.findByRole('button', { name: row }));
+
+    expect(openURL).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`${path}$`)));
+  });
+
+  it('shows the fan-fiction notice', async () => {
+    const user = userEvent.setup();
+    await renderApp({ initialUrl: '/settings' });
+
+    await user.press(await screen.findByRole('button', { name: 'Fan-fiction notice' }));
+
+    expect(screen).toHavePathname('/settings/notice');
+    expect(
+      screen.getByText(
+        'Unofficial fan work. Not affiliated with or endorsed by the rights holders. Made with AI. All characters are 18+.',
+      ),
+    ).toBeOnTheScreen();
   });
 });

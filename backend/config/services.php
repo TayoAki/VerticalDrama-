@@ -46,6 +46,11 @@ return [
         'entitlement_id' => env('REVENUECAT_ENTITLEMENT_ID', 'plus'),
     ],
 
+    // Meta ads attribution. The web landing page loads the Pixel only when it's set.
+    'meta' => [
+        'pixel_id' => env('META_PIXEL_ID'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\V1\BallotController;
 use App\Http\Controllers\Api\V1\BunnyWebhookController;
 use App\Http\Controllers\Api\V1\DiscoverController;
+use App\Http\Controllers\Api\V1\EpisodeVoteController;
 use App\Http\Controllers\Api\V1\FeedController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\PlaybackController;
@@ -31,5 +33,8 @@ Route::prefix('v1')->group(function () {
         Route::get('feed', [FeedController::class, 'index']);
         Route::post('episodes/{episode}/playback', [PlaybackController::class, 'store']);
         Route::put('episodes/{episode}/progress', [WatchProgressController::class, 'update']);
+
+        Route::get('episodes/{episode}/vote', [EpisodeVoteController::class, 'show']);
+        Route::post('votes/{vote}/ballots', [BallotController::class, 'store']);
     });
 });

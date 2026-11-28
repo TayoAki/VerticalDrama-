@@ -1,5 +1,8 @@
 import type {
+  CastBallotRequest,
+  CastBallotResponse,
   DiscoverResponse,
+  EpisodeVoteResponse,
   FeedQuery,
   FeedResponse,
   MeResponse,
@@ -82,6 +85,13 @@ export function createApiClient({ baseUrl, fetch: send = fetch }: { baseUrl: str
 
     saveProgress: (token: string, episodeId: number, body: ProgressRequest) =>
       request<void>('PUT', `/episodes/${episodeId}/progress`, { token, body }),
+
+    getEpisodeVote: (token: string, episodeId: number) =>
+      request<EpisodeVoteResponse>('GET', `/episodes/${episodeId}/vote`, { token }),
+
+    /** Rejects with an `ApiError` of status 403 (no Episode access), 409 (already voted) or 422 (closed). */
+    castBallot: (token: string, voteId: number, body: CastBallotRequest) =>
+      request<CastBallotResponse>('POST', `/votes/${voteId}/ballots`, { token, body }),
   };
 }
 

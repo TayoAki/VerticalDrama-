@@ -17,6 +17,8 @@ export function Root({ boundaries }: { boundaries?: Partial<Boundaries> }) {
         <SessionProvider>
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
             <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
+            {/* An Episode link only looks its Episode up and moves on to For You, so it doesn't slide in. */}
+            <Stack.Screen name="s/[slug]/e/[number]" options={{ animation: 'none' }} />
             <Stack.Screen
               name="episodes"
               options={{

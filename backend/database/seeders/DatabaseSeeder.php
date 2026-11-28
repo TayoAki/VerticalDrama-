@@ -12,5 +12,6 @@ final class DatabaseSeeder extends Seeder
     {
         $this->call(StaffSeeder::class);
         $this->call(CatalogueSeeder::class);
+        $this->call(VoteSeeder::class);
     }
 }

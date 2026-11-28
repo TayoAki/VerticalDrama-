@@ -4,6 +4,7 @@ import type { Boundaries } from '@/boundaries/AppProviders';
 import { createMemoryStorage } from '@/boundaries/storage';
 import { Root } from '@/Root';
 
+import { createFakeLinks } from './fake-links';
 import { createFakePlayer } from './fake-player';
 import { createFakePurchases } from './fake-purchases';
 import { createFakeApi } from './fakes';
@@ -24,6 +25,7 @@ export async function renderApp({ initialUrl = '/', ...overrides }: RenderAppOpt
     storage: createMemoryStorage(),
     player: createFakePlayer(),
     purchases: createFakePurchases(),
+    links: createFakeLinks(),
     ...overrides,
   };
 

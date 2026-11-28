@@ -16,7 +16,7 @@ export type Player = {
   pause(): void;
   /** The current position in seconds. */
   getPosition(): number;
-  /** Calls `listener` with the position about once a second while playing. Returns an unsubscribe function. */
+  /** Calls `listener` with the position about four times a second while playing. Returns an unsubscribe function. */
   onTimeUpdate(listener: (seconds: number) => void): () => void;
   /** Calls `listener` when the loaded video plays to its end. Returns an unsubscribe function. */
   onEnd(listener: () => void): () => void;

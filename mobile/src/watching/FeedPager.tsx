@@ -45,6 +45,8 @@ export function FeedPager({ items }: { items: FeedItem[] }) {
   const [countdown, setCountdown] = useState<number | null>(null);
   // The visit whose Locked episode opened the paywall, so it opens once per landing.
   const paywallVisit = useRef<number | null>(null);
+  // While the vote card asks for a Ballot, the Episode and any countdown wait for it.
+  const [voteHolds, setVoteHolds] = useState(false);
   const hint = useSwipeHint(items.length > 1);
   const dismissHint = hint.dismiss;
   const hasNext = activeIndex + 1 < items.length;
@@ -67,7 +69,7 @@ export function FeedPager({ items }: { items: FeedItem[] }) {
     next: items[activeIndex + 1],
     visit,
     startAt,
-    playing: focused && !paused,
+    playing: focused && !paused && !voteHolds,
     onEnd: () => {
       if (hasNext) {
         setCountdown(AUTO_ADVANCE_SECONDS);
@@ -77,7 +79,7 @@ export function FeedPager({ items }: { items: FeedItem[] }) {
 
   // Count down, then move to the next Episode.
   useEffect(() => {
-    if (countdown === null) {
+    if (countdown === null || voteHolds) {
       return;
     }
     const tick = setTimeout(() => {
@@ -89,7 +91,7 @@ export function FeedPager({ items }: { items: FeedItem[] }) {
       goTo(activeIndex + 1);
     }, 1000);
     return () => clearTimeout(tick);
-  }, [countdown, activeIndex, goTo]);
+  }, [countdown, voteHolds, activeIndex, goTo]);
 
   // Leaving For You cancels a countdown, so nothing advances off screen.
   useFocusEffect(useCallback(() => () => setCountdown(null), []));
@@ -151,6 +153,7 @@ export function FeedPager({ items }: { items: FeedItem[] }) {
             playback={index === activeIndex ? playback : null}
             paused={paused}
             onTogglePause={() => setPaused((was) => !was)}
+            onVoteHold={setVoteHolds}
           />
         )}
         extraData={[activeIndex, playback, paused, pageHeight]}
@@ -172,7 +175,7 @@ export function FeedPager({ items }: { items: FeedItem[] }) {
         </View>
       ) : null}
 
-      {countdown !== null ? (
+      {countdown !== null && !voteHolds ? (
         <View style={styles.countdown}>
           <Text style={styles.countdownText}>Next episode in {countdown}</Text>
           <Pressable role="button" onPress={() => setCountdown(null)} hitSlop={12}>

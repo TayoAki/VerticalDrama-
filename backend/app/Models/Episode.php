@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * One numbered instalment of a Series, ending on a Cliffhanger. It has up to
@@ -29,6 +30,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Series $series
  * @property-read Collection<int, Cut> $cuts
  * @property-read Collection<int, WatchProgress> $watchProgress
+ * @property-read Vote|null $vote
  */
 #[Fillable(['number', 'title', 'cliffhanger_at_seconds', 'drops_at', 'taken_down_at'])]
 class Episode extends Model
@@ -82,6 +84,16 @@ class Episode extends Model
     public function watchProgress(): HasMany
     {
         return $this->hasMany(WatchProgress::class);
+    }
+
+    /**
+     * The Episode's Vote on what happens next, if Staff attached one.
+     *
+     * @return HasOne<Vote, $this>
+     */
+    public function vote(): HasOne
+    {
+        return $this->hasOne(Vote::class);
     }
 
     /** One Viewer's progress in this Episode, from the loaded `watchProgress`. */

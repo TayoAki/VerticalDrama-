@@ -4,7 +4,8 @@ import { Platform } from 'react-native';
 import { createApiClient, type ApiClient } from '@/api/client';
 
 import { createExpoVideoPlayer } from './expo-video-player';
-import type { Links } from './links';
+import { noDeferredLinks, type Links } from './links';
+import { metaDeferredLinks } from './meta-deferred-links';
 import type { Player } from './player';
 import type { Purchases } from './purchases';
 import type { Push } from './push';
@@ -52,9 +53,14 @@ function defaultPurchases(): Purchases {
   return appPurchases;
 }
 
+/** Meta's deferred app link when the build has a Facebook App ID, else none. */
+function defaultLinks(): Links {
+  return process.env.EXPO_PUBLIC_FACEBOOK_APP_ID ? metaDeferredLinks : noDeferredLinks;
+}
+
 /**
  * Provides every boundary to the app: the real adapter unless `overrides`
- * supplies one. Push and links have no real adapter yet.
+ * supplies one. Push has no real adapter yet.
  */
 export function AppProviders({ overrides = {}, children }: { overrides?: Partial<Boundaries>; children: ReactNode }) {
   const boundaries = useMemo(
@@ -64,6 +70,7 @@ export function AppProviders({ overrides = {}, children }: { overrides?: Partial
       storage: overrides.storage ?? secureStorage,
       player: overrides.player ?? defaultPlayer(),
       purchases: overrides.purchases ?? defaultPurchases(),
+      links: overrides.links ?? defaultLinks(),
     }),
     [overrides],
   );

@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Series\RelationManagers;
 
 use App\Domain\Catalogue\CutKind;
-use App\Domain\Catalogue\LinkCut;
+use App\Domain\Catalogue\SaveEpisode;
 use App\Domain\Catalogue\UnknownBunnyVideo;
-use App\Domain\Catalogue\UploadCut;
 use App\Domain\Trust\PutEpisodeBackUp;
 use App\Models\Cut;
 use App\Models\Episode;
@@ -29,7 +28,6 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
 
 /**
  * A Series' Episodes, each with its Anime and Real Cut. A Cut is either an
@@ -182,22 +180,16 @@ final class EpisodesRelationManager extends RelationManager
      */
     private function saveEpisode(Episode $episode, array $data, Action $action): Episode
     {
+        $cuts = collect(CutKind::cases())->mapWithKeys(fn (CutKind $kind) => [$kind->value => $data['cuts'][$kind->value] ?? []]);
+
         try {
-            return DB::transaction(function () use ($episode, $data) {
-                $episode->fill(Arr::except($data, 'cuts'));
-                $this->getOwnerRecord()->episodes()->save($episode);
-
-                foreach (CutKind::cases() as $kind) {
-                    $cut = $data['cuts'][$kind->value] ?? [];
-                    match ($cut['source'] ?? self::KEEP) {
-                        self::UPLOAD => app(UploadCut::class)($episode, $kind, $cut['file']),
-                        self::PASTE => app(LinkCut::class)($episode, $kind, $cut['guid']),
-                        default => null,
-                    };
-                }
-
-                return $episode;
-            });
+            return app(SaveEpisode::class)(
+                $this->getOwnerRecord(),
+                $episode,
+                Arr::except($data, 'cuts'),
+                uploads: $cuts->filter(fn (array $cut) => ($cut['source'] ?? null) === self::UPLOAD)->map(fn (array $cut) => $cut['file'])->all(),
+                bunnyVideoIds: $cuts->filter(fn (array $cut) => ($cut['source'] ?? null) === self::PASTE)->map(fn (array $cut) => $cut['guid'])->all(),
+            );
         } catch (UnknownBunnyVideo $exception) {
             Notification::make()
                 ->danger()

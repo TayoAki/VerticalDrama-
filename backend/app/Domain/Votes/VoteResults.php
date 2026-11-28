@@ -80,6 +80,14 @@ final readonly class VoteResults
         return $this->status() === VoteStatus::Closed ? $this->vote->winning_option_id : null;
     }
 
+    /** The Option with the most Ballots, Option 1 on a tie: what Staff are offered as the winner. */
+    public function leader(): ?Option
+    {
+        return $this->options()->reduce(
+            fn (?Option $leader, Option $option) => $leader === null || $this->ballotCount($option) > $this->ballotCount($leader) ? $option : $leader,
+        );
+    }
+
     public function totalBallots(): int
     {
         return $this->ballotCounts->sum();

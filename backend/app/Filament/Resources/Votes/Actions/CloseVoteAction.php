@@ -40,12 +40,7 @@ final class CloseVoteAction
                             $option->id => "{$option->label} ({$results->ballotCount($option)} Ballots · {$results->percent($option)}%)",
                         ]);
                     })
-                    ->default(function (Vote $record) {
-                        $results = VoteResults::forStaff($record);
-
-                        // The leader, or Option 1 on a tie.
-                        return $results->options()->sortByDesc(fn (Option $option) => $results->ballotCount($option))->first()?->id;
-                    }),
+                    ->default(fn (Vote $record) => VoteResults::forStaff($record)->leader()?->id),
             ])
             ->action(function (Vote $record, array $data) {
                 app(CloseVote::class)($record, $record->options()->findOrFail($data['winning_option_id']));

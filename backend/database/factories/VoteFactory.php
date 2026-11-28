@@ -46,15 +46,4 @@ final class VoteFactory extends Factory
             ['position' => 2, 'label' => $second],
         ));
     }
-
-    /**
-     * Closed by Staff, with the Option at `$winnerPosition` (1 or 2) as the winner.
-     */
-    public function closed(int $winnerPosition = 1): static
-    {
-        return $this->state(['closed_at' => now()->subHour()])
-            ->afterCreating(function (Vote $vote) use ($winnerPosition) {
-                $vote->forceFill(['winning_option_id' => $vote->options()->where('position', $winnerPosition)->value('id')])->save();
-            });
-    }
 }

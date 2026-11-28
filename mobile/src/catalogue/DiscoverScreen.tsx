@@ -1,5 +1,7 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { DiscoverSection } from '@/api/types';
@@ -7,6 +9,7 @@ import { LoadFailed, Loading } from '@/components/LoadStates';
 import { useLoad } from '@/components/useLoad';
 import { useViewerApi } from '@/session/SessionProvider';
 import { colors } from '@/theme';
+import { ContinueWatchingRow } from '@/watching/ContinueWatchingRow';
 
 import { SeriesCardTile } from './SeriesCardTile';
 
@@ -16,13 +19,26 @@ import { SeriesCardTile } from './SeriesCardTile';
  */
 export function DiscoverScreen() {
   const api = useViewerApi();
+  const router = useRouter();
   const discover = useLoad(useCallback(() => api.getDiscover(), [api]));
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
-      <Text role="heading" style={styles.heading}>
-        Discover
-      </Text>
+      <View style={styles.header}>
+        <Text role="heading" style={styles.heading}>
+          Discover
+        </Text>
+        <Pressable
+          role="button"
+          accessibilityLabel="My List"
+          onPress={() => router.push('/my-list')}
+          hitSlop={12}
+          style={({ pressed }) => [styles.myList, pressed && styles.pressed]}
+        >
+          <Ionicons name="bookmark" size={18} color={colors.text} />
+          <Text style={styles.myListLabel}>My List</Text>
+        </Pressable>
+      </View>
       {discover.state === 'loading' ? <Loading /> : null}
       {discover.state === 'failed' ? (
         <LoadFailed
@@ -43,6 +59,7 @@ function Sections({ sections }: { sections: DiscoverSection[] }) {
 
   return (
     <ScrollView contentContainerStyle={styles.sections}>
+      <ContinueWatchingRow />
       {sections.map((section) => (
         <View key={section.trope} style={styles.section}>
           <Text role="heading" style={styles.sectionHeading}>
@@ -64,13 +81,35 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  heading: {
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 4,
+  },
+  heading: {
     color: colors.text,
     fontSize: 28,
     fontWeight: '800',
+  },
+  myList: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+  },
+  myListLabel: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  pressed: {
+    opacity: 0.7,
   },
   sections: {
     paddingVertical: 12,

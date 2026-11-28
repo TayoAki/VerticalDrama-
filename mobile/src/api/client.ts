@@ -1,16 +1,20 @@
 import type {
   CastBallotRequest,
   CastBallotResponse,
+  ContinueWatchingResponse,
   DiscoverResponse,
   EpisodeVoteResponse,
   FeedQuery,
   FeedResponse,
+  LikeResponse,
   MeResponse,
+  MyListResponse,
   Playback,
   PlaybackRequest,
   ProgressRequest,
   RegisterViewerRequest,
   RegisterViewerResponse,
+  SaveResponse,
   SeriesResponse,
   UpdateMeRequest,
 } from './types';
@@ -88,6 +92,25 @@ export function createApiClient({ baseUrl, fetch: send = fetch }: { baseUrl: str
     /** Rejects with an `ApiError` of status 403 (no Episode access), 409 (already voted) or 422 (closed). */
     castBallot: (token: string, voteId: number, body: CastBallotRequest) =>
       request<CastBallotResponse>('POST', `/votes/${voteId}/ballots`, { token, body }),
+
+    likeEpisode: (token: string, episodeId: number) =>
+      request<LikeResponse>('PUT', `/episodes/${episodeId}/like`, { token }),
+
+    unlikeEpisode: (token: string, episodeId: number) =>
+      request<LikeResponse>('DELETE', `/episodes/${episodeId}/like`, { token }),
+
+    saveToMyList: (token: string, seriesId: number) =>
+      request<SaveResponse>('PUT', `/series/${seriesId}/save`, { token }),
+
+    removeFromMyList: (token: string, seriesId: number) =>
+      request<SaveResponse>('DELETE', `/series/${seriesId}/save`, { token }),
+
+    getMyList: (token: string) => request<MyListResponse>('GET', '/my-list', { token }),
+
+    getContinueWatching: (token: string) => request<ContinueWatchingResponse>('GET', '/continue-watching', { token }),
+
+    removeFromContinueWatching: (token: string, seriesId: number) =>
+      request<void>('DELETE', `/continue-watching/${seriesId}`, { token }),
   };
 }
 

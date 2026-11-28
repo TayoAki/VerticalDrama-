@@ -22,6 +22,14 @@ export function createViewerApi(api: ApiClient, { authorized }: Pick<ViewerSessi
     getEpisodeVote: (episodeId: number) => authorized((token) => api.getEpisodeVote(token, episodeId)),
     castBallot: (voteId: number, body: CastBallotRequest) =>
       authorized((token) => api.castBallot(token, voteId, body)),
+    likeEpisode: (episodeId: number) => authorized((token) => api.likeEpisode(token, episodeId)),
+    unlikeEpisode: (episodeId: number) => authorized((token) => api.unlikeEpisode(token, episodeId)),
+    saveToMyList: (seriesId: number) => authorized((token) => api.saveToMyList(token, seriesId)),
+    removeFromMyList: (seriesId: number) => authorized((token) => api.removeFromMyList(token, seriesId)),
+    getMyList: () => authorized((token) => api.getMyList(token)),
+    getContinueWatching: () => authorized((token) => api.getContinueWatching(token)),
+    removeFromContinueWatching: (seriesId: number) =>
+      authorized((token) => api.removeFromContinueWatching(token, seriesId)),
   };
 }
 

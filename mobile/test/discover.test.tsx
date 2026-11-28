@@ -1,5 +1,6 @@
 import { screen, userEvent, within } from '@testing-library/react-native';
 
+import { expectAccessibleNames } from './accessible-names';
 import { aSeriesCard, aSeriesDetail, createFakeApi } from './fakes';
 import { renderApp } from './render';
 
@@ -39,11 +40,8 @@ describe('Discover', () => {
   it('lists Series in a section per Trope, Live before Coming soon', async () => {
     await renderApp({ api: playbookCatalogue(), initialUrl: '/discover' });
 
-    const headings = (await screen.findAllByRole('heading')).map((heading) => heading.props.children);
-    expect(headings).toEqual(['Discover', 'Enemies to lovers', 'Found family']);
-
-    const cards = screen.getAllByRole('link').map((card) => card.props.accessibilityLabel);
-    expect(cards).toEqual([
+    expectAccessibleNames(await screen.findAllByRole('heading'), ['Discover', 'Enemies to lovers', 'Found family']);
+    expectAccessibleNames(screen.getAllByRole('link'), [
       'Miss Malfoid, Harry Potter, Live, 20 episodes',
       'The Duelist, Harry Potter, Coming soon, drops Feb 12',
       'Family Business, Supernatural, Coming soon, drops Jan 15',

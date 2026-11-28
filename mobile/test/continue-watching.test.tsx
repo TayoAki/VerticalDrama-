@@ -3,6 +3,7 @@ import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { ApiError } from '@/api/client';
 import type { ContinueWatchingItem, SeriesCard } from '@/api/types';
 
+import { expectAccessibleNames } from './accessible-names';
 import { createFakePlayer } from './fake-player';
 import { aFeedItem, aSeriesCard, anEpisode, createFakeApi } from './fakes';
 import { renderApp } from './render';
@@ -38,8 +39,8 @@ function discoverWith(continueWatching: ContinueWatchingItem[]) {
   });
 }
 
-function headings() {
-  return screen.getAllByRole('heading').map((heading) => heading.props.children);
+function expectHeadings(names: string[]) {
+  expectAccessibleNames(screen.getAllByRole('heading'), names);
 }
 
 describe('Continue watching', () => {
@@ -50,7 +51,7 @@ describe('Continue watching', () => {
     });
 
     expect(await screen.findByRole('heading', { name: 'Continue watching' })).toBeOnTheScreen();
-    expect(headings()).toEqual(['Discover', 'Continue watching', 'Enemies to lovers', 'Found family']);
+    expectHeadings(['Discover', 'Continue watching', 'Enemies to lovers', 'Found family']);
     expect(screen.getByRole('button', { name: 'Resume Twelfth Night Shift, EP 2 of 12' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Resume Miss Malfoid, EP 3 of 20' })).toBeOnTheScreen();
   });
@@ -59,7 +60,7 @@ describe('Continue watching', () => {
     await renderApp({ api: discoverWith([]), initialUrl: '/discover' });
 
     expect(await screen.findByRole('heading', { name: 'Enemies to lovers' })).toBeOnTheScreen();
-    expect(headings()).toEqual(['Discover', 'Enemies to lovers', 'Found family']);
+    expectHeadings(['Discover', 'Enemies to lovers', 'Found family']);
   });
 
   it('plays the Resume point in For You', async () => {

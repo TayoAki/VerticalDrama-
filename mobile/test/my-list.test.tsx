@@ -2,6 +2,7 @@ import { screen, userEvent, waitFor } from '@testing-library/react-native';
 
 import { ApiError } from '@/api/client';
 
+import { expectAccessibleNames } from './accessible-names';
 import { createFakePlayer } from './fake-player';
 import { aFeedItem, aSeriesCard, aSeriesDetail, anEpisode, createFakeApi } from './fakes';
 import { renderApp } from './render';
@@ -23,7 +24,7 @@ describe('My List', () => {
 
     expect(await screen.findByRole('heading', { name: 'My List' })).toBeOnTheScreen();
     await waitFor(() =>
-      expect(screen.getAllByRole('link').map((card) => card.props.accessibilityLabel)).toEqual([
+      expectAccessibleNames(screen.getAllByRole('link'), [
         'The Duelist, Harry Potter, Coming soon, drops Feb 12',
         'Miss Malfoid, Harry Potter, Live, 20 episodes',
       ]),

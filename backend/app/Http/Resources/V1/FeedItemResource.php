@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources\V1;
 
+use App\Domain\Links\AppLinks;
 use App\Models\Episode;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -28,12 +29,13 @@ final class FeedItemResource extends JsonResource
             'episode_count' => $series->dropped_episodes_count,
             'like_count' => $this->likes_count,
             'liked' => (bool) $this->liked,
-            'share_url' => rtrim((string) config('app.url'), '/')."/s/{$series->slug}/e/{$this->number}",
+            'share_url' => app(AppLinks::class)->episodeLink($this->resource),
             // The Series poster, not a frame of the Episode: a Bunny thumbnail's
             // token covers the whole video directory, playlist included, so one
             // must never be signed for an Episode the Viewer can't play.
             'poster_url' => $series->posterUrl(),
-            'has_vote' => false,
+            // Open or closed: the app shows a closed Vote's winner at the Cliffhanger too.
+            'has_vote' => (bool) $this->vote_exists,
         ];
     }
 }

@@ -75,7 +75,7 @@ php artisan optimize
 
 (or the same commands on one line, joined with `&&`).
 
-- `npm ci && npm run build` compiles `resources/css` and `resources/js` with Vite (the welcome page now, and the landing pages from ticket 08). `backend/package-lock.json` is committed so `npm ci` is reproducible.
+- `npm ci && npm run build` compiles `resources/css` and `resources/js` with Vite: the welcome page, and the web landing page (`/s/{slug}/e/{number}`), whose player bundles **hls.js** from npm. Without the build the landing page has no player. hls.js loads only in browsers that can't play HLS themselves (Safari, and current Chrome, can). `backend/package-lock.json` is committed so `npm ci` is reproducible.
 - `php artisan optimize` caches config, routes, views, events, Blade icons and Filament's components into the build, as Laravel Cloud recommends. Config is cached at build time, so a changed variable needs a redeploy (Cloud asks for one anyway).
 - Filament's assets are published by `php artisan filament:upgrade`, which runs from Composer's `post-autoload-dump` script during `composer install`.
 
@@ -118,10 +118,12 @@ Every Cut is a video in one Bunny Stream library, served as HLS from the library
 | Embed view token authentication | **On**. We never use Bunny's player, and this stops its embed page playing a Locked episode for anyone who knows the video id. |
 | Block direct URL file access, Allowed domains | Off, and empty. The app's requests carry no referrer, so either would make playback fail with 403. |
 | MediaCage DRM | Off. It needs Bunny's own player. |
+| CORS headers | The pull zone → Headers: CORS on, with `m3u8` and `ts` among its file extensions. The web landing page plays Free episodes with hls.js in browsers without native HLS, and hls.js fetches the playlists and segments from your domain. Native players (the app, Safari) don't need CORS. We haven't checked Bunny's default extension list for Stream pull zones. |
 
 How the backend uses them:
 
 - Playback URLs are signed with Bunny's advanced token authentication in path form, with `token_path=/{guid}/`, so child playlists, segments and the thumbnail inherit the token. They expire after 6 hours. The algorithm is in `.scratch/headcanon/notes/vendor-research.md`.
+- The web landing page signs a playlist only for a Free episode. For a Locked one it signs nothing, not even a thumbnail (that token would cover the playlist too), and shows the Series poster.
 - The webhook is signed: `X-BunnyStream-Signature` is the hex HMAC-SHA256 of the raw body, keyed with the **Read-Only API key**. If you rotate that key, update `BUNNY_STREAM_READONLY_API_KEY` at the same time, or every webhook fails. Status 3 (finished) and 4 (first resolution finished) mark a Cut ready, and 5 marks it failed.
 
 ## RevenueCat
@@ -180,14 +182,19 @@ App Review will look for: a paywall that states the price and that it renews wee
 
 Both are optional until ads run.
 
-- **`META_PIXEL_ID`**: Events Manager → Data sources → your Pixel → Pixel ID. The landing page loads the Pixel only when it's set (PageView, ViewContent and Lead).
-- **`EXPO_PUBLIC_FACEBOOK_APP_ID`** and **`EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN`**: developers.facebook.com → your app → App settings → Basic → App ID, and App settings → Advanced → Client token. Add the iOS (bundle id) and Android (package) platforms under App settings → Basic. With the App ID set, the app reads Meta's deferred app link on first launch (ticket 08). These menu labels haven't been checked against Meta's current dashboard.
+- **`META_PIXEL_ID`**: Events Manager → Data sources → your Pixel → Pixel ID. The landing page loads the Pixel only when it's set: PageView on load, ViewContent when the Episode starts playing, and Lead when the visitor taps "Watch in the app".
+- **`EXPO_PUBLIC_FACEBOOK_APP_ID`** and **`EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN`**: developers.facebook.com → your app → App settings → Basic → App ID, and App settings → Advanced → Client token. Add the iOS (bundle id) and Android (package) platforms under App settings → Basic. These menu labels haven't been checked against Meta's current dashboard.
+- **What the App ID turns on.** `app.config.ts` adds `react-native-fbsdk-next`'s config plugin only when the App ID is set, and the app then asks Meta for the **deferred app link** on its first launch: an install from an ad whose deep link is an Episode link (`https://{APP_URL host}/s/{slug}/e/{number}` or `headcanon://s/{slug}/e/{number}`) opens on that Episode instead of episode 1. The first launch waits at most 3 seconds for Meta. The SDK's native code is in every build, but without the App ID it's never configured or called.
+- **Its limits.** Meta matches the install to the ad by the advertiser id, so the plugin turns on advertiser-id collection and automatic app events (which also count installs). On iOS that needs App Tracking Transparency granted in both the Facebook app and Headcanon, and v1 never asks for it, so deferred links will mostly work on Android. Declare the advertiser id and app events in App Store Connect's privacy details and Play's Data safety form once the App ID is set. Check the setup with Meta's App Ads Helper before running app ads.
+- **The ad's deep link** is the Episode link itself. The landing page is also the right destination for web traffic: it plays the Free episode, and its button opens the store.
 
 ## Mobile builds (EAS)
 
 ### Config
 
-- `mobile/app.config.ts` is the app config. It reads `IOS_BUNDLE_ID` and `ANDROID_PACKAGE` from the environment and falls back to `com.headcanon.app`. Ticket 08 adds associated domains and intent filters to its `ios` and `android` objects.
+- `mobile/app.config.ts` is the app config. It reads `IOS_BUNDLE_ID` and `ANDROID_PACKAGE` from the environment and falls back to `com.headcanon.app`.
+- **Links:** with `EXPO_PUBLIC_LINK_HOST` set (to anything but `localhost`), it claims `https://{host}/s/*`: `applinks:{host}` in iOS's associated domains, and an `autoVerify` intent filter for the `/s/` path prefix on Android. The OS checks those claims against the backend's `/.well-known/apple-app-site-association` (`APPLE_TEAM_ID` + `IOS_BUNDLE_ID`) and `/.well-known/assetlinks.json` (`ANDROID_PACKAGE` + `ANDROID_SHA256_CERT_FINGERPRINTS`), so the backend's values must match the build's. The host must be the backend's final domain: a build only opens links for the host it was built with.
+- **On the landing page,** the button opens the store on iPhones (Safari won't open a link to the page's own domain in the app; its Smart App Banner, which needs the numeric id in `APP_STORE_URL`, offers "Open" instead). On Android it's an `intent://` URL for the app's `headcanon` scheme that falls back to `PLAY_STORE_URL`. Desktops get a QR code of the link.
 - `mobile/app.json` stays as a near-empty file for one reason: EAS CLI can't edit `app.config.ts`, but `eas init` can write `extra.eas.projectId` (and `owner`) into `app.json`, and `app.config.ts` receives that as `config`. Commit `app.json` after `eas init`.
 - Builds take their build numbers from EAS (`"appVersionSource": "remote"`), and production builds increment them (`"autoIncrement": true`). The marketing version is `version` in `app.config.ts`.
 
@@ -320,8 +327,12 @@ Links and Meta (08):
 
 - [ ] `{APP_URL}/.well-known/apple-app-site-association` lists `{APPLE_TEAM_ID}.{IOS_BUNDLE_ID}` for `/s/*`.
 - [ ] `{APP_URL}/.well-known/assetlinks.json` lists `ANDROID_PACKAGE` and every fingerprint.
-- [ ] `{APP_URL}/s/{slug}/e/1` on a phone plays to the Cliffhanger and shows the Continue watching card. Its button opens the installed app on that Episode, or the store without it.
+- [ ] `{APP_URL}/s/{slug}/e/1` on a phone plays to the Cliffhanger and shows the Continue watching card. On Android its button opens the installed app on that Episode, or the Play Store without it. On an iPhone it opens the App Store, and Safari's banner offers "Open" when the app is installed.
+- [ ] The same page in Firefox on a desktop (which plays it with hls.js, so it needs Bunny's CORS headers) plays to the Cliffhanger and shows a QR code that opens the Episode on a phone.
+- [ ] `{APP_URL}/s/{slug}/e/8` shows the poster and the card, and the page source has no `b-cdn.net` URL.
+- [ ] Tapping an Episode link in Notes (iOS) or Messages (Android) with the app installed opens the app on that Episode. Android: `adb shell pm get-app-links {ANDROID_PACKAGE}` shows the host `verified`.
 - [ ] With `META_PIXEL_ID` set, Events Manager → Test events shows PageView, ViewContent and Lead.
+- [ ] With the Facebook App ID set, a test deferred link to an Episode link (Meta's App Ads Helper offers one; not checked against its current UI) makes a fresh install of an Android build open on that Episode.
 
 Push, account and reports (09, 10):
 

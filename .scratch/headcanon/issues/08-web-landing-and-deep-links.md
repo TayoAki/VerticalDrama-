@@ -4,10 +4,49 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Blade landing page using `EpisodeAccess` (never exposes a playback URL for a Locked episode), Open Graph tags, fan-fiction notice, store fallbacks from env
-- [ ] `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` from env
-- [ ] HTTP tests: free page includes signed URL and cliffhanger time; locked page has no URL; well-known files match env; pixel only when configured
-- [ ] Mobile: `links` boundary (Expo Linking + Meta deferred link adapter behind `EXPO_PUBLIC_FACEBOOK_APP_ID`), route `s/[slug]/e/[number]` opens the feed at that Episode; first-launch deferred link overrides cold open; `app.config.ts` associated domains / intent filters
-- [ ] Screen tests: deep link opens the right Episode; deferred link on first launch; none → episode 1
+- [x] Blade landing page using `EpisodeAccess` (never exposes a playback URL for a Locked episode), Open Graph tags, fan-fiction notice, store fallbacks from env
+- [x] `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` from env
+- [x] HTTP tests: free page includes signed URL and cliffhanger time; locked page has no URL; well-known files match env; pixel only when configured
+- [x] Mobile: `links` boundary (Expo Linking + Meta deferred link adapter behind `EXPO_PUBLIC_FACEBOOK_APP_ID`), route `s/[slug]/e/[number]` opens the feed at that Episode; first-launch deferred link overrides cold open; `app.config.ts` associated domains / intent filters
+- [x] Screen tests: deep link opens the right Episode; deferred link on first launch; none → episode 1
+
+## Comments
+
+### Done, and how it was checked
+
+- Backend: 154 Pest tests (530 assertions), 23 of them new: the landing page 18 (`tests/Feature/Web/LandingPageTest.php`, counting 6 dataset rows) and the well-known files 5 (`WellKnownTest.php`). 17 mutations each fail a test: signing a Locked episode, rendering an unavailable one, asking `EpisodeAccess` as a Plus Viewer, playing Real by default, the Pixel without an id, the QR on phones, the Smart App Banner without an App Store id, Android detection, the App Store fallback, the intent's fallback URL, fingerprint upper-casing and filtering, both well-known 404s, the session middleware, `Vary` and the link format.
+- Also checked by hand: `php artisan serve` on SQLite with the seeded slate and the real `HttpBunnyStream` signer, curled as an iPhone, an Android phone and a desktop, plus both well-known files. Headless Chrome 158 played a local ffmpeg HLS stream through the page twice, once natively and once with native HLS hidden so hls.js loaded. Both times it stopped at 3.02 s for a 3 s Cliffhanger, showed the card and tracked ViewContent once. I looked at screenshots of the phone and desktop layouts. A QR code from the same options decoded back to its URL with chillerlan's own reader.
+- Mobile: 60 Jest tests, 11 of them new (`test/links.test.tsx`). 8 mutations each fail a test: asking Meta on every launch, not remembering that it asked, showing the feed while asking, asking when a link opened the app, https-only parsing, `replace` instead of `dismissTo`, not treating a 404 as "open For You", and matching by id instead of number. Picking the real adapter in `AppProviders` isn't covered, because tests always pass fakes (as with the player).
+- After merging tickets 04 and 06 the suites are 193 Pest tests (746 assertions) and 73 Jest tests, all passing, with Pint, typecheck and lint clean.
+- Also: typecheck, lint, expo-doctor 20/20, and `npx expo export` for iOS and for Android (with an App ID). `expo prebuild --no-install` with a link host and an App ID produced an `autoVerify` https intent filter for the host and `/s/`, iOS's `applinks:` entitlement, and the Facebook manifest and Info.plist keys. **There is no device**, so universal links, app-link verification, the `intent://` button, Safari's banner and Meta's deferred link all still need device QA.
+
+### Decisions and deviations
+
+- **hls.js is bundled by the backend's Vite build** (`hls.js/light` 1.7.4, a devDependency like the rest, with `backend/package-lock.json` updated), not taken from a CDN with SRI. The build already runs `npm ci && npm run build` (ticket 12), the version is pinned by the lockfile, and the page, which carries signed URLs, loads no third-party script besides the optional Pixel. It's a lazy chunk (362 KB, 115 KB gzipped) fetched only where there's no native HLS, so Safari and current Chrome never fetch it. `docs/deploy.md` says so, and adds Bunny's CORS headers (`m3u8`, `ts`), which hls.js needs.
+- **Every unavailable Episode is a 404,** not only unknown ones and those before their Drop: taken down (an IP takedown shouldn't keep a page), Series Coming soon, or no ready Cut.
+- **The web plays the Anime Cut** (a new Viewer's `preferred_cut`), falling back to the other ready Cut. It signs a 6-hour URL, like playback.
+- **The button by device** (`App\Domain\Links\Device`, read from the User-Agent; iPads report as Macs and get the QR code; the response says `Vary: User-Agent`):
+  - iPhone: `APP_STORE_URL`. Safari never opens a link to the page's own domain in the app, so a universal link back to the same path would only reload the page. Safari's Smart App Banner (`apple-itunes-app` with `app-argument` = the Episode link, using the id in `APP_STORE_URL`) offers "Open" to people who have the app.
+  - Android: `intent://s/{slug}/e/{n}#Intent;scheme=headcanon;package={ANDROID_PACKAGE};S.browser_fallback_url={PLAY_STORE_URL};end`. It uses the custom scheme, so it works even before app links verify.
+  - Desktop: the Free episode still plays, and the card with a QR code of the link sits beside it from the start. The QR code is inline SVG from `chillerlan/php-qrcode` ^5, which Filament already pulled in and which `composer.json` now requires directly (`App\View\Components\QrCode`, `<x-qr-code :url>`).
+  - Without store URLs, the button is the Episode link itself.
+- **The card** shows a yellow "H" tile, not the app icon: `mobile/assets/icon.png` is still Expo's template. It has no rating, since the app doesn't have one yet. Its copy names no price (ADR 0004).
+- **Playback** starts muted (browsers only autoplay muted), with "Tap for sound", and shows a Play button if autoplay is refused. It stops at the Cliffhanger by checking every animation frame while playing (`timeupdate` fires only about 4 times a second). It also stops on `ended`, and any player error shows the card.
+- **The Pixel**: the standard snippet with PageView, a `noscript` pixel, ViewContent on the first play and Lead on the button (`resources/js/landing.js`).
+- **No session for links:** the landing page and both well-known routes run without `StartSession`, `ShareErrorsFromSession` and `PreventRequestForgery` (Laravel 13's name for the CSRF middleware), so ad clicks write no session rows and get no cookies.
+- **Well-known files** answer 404 until `APPLE_TEAM_ID`, or at least one fingerprint, is set. Fingerprints are trimmed and upper-cased. The bundle id and package default to `com.headcanon.app`, as `app.config.ts` does. The AASA uses only the `components` format (iOS 13+).
+- **`App\Domain\Links\AppLinks`** owns the Episode link format. `FeedItemResource`'s `share_url` now calls `episodeLink()`. There are **no new env variables**: the config is `headcanon.app_links.*` and `services.meta.pixel_id`. The wizard's Meta stage now warns about the privacy declarations.
+- **Mobile `links` boundary is just `getDeferredLink()`.** I dropped `getInitialUrl` and wrote no Expo Linking adapter. Expo Router already sends launch URLs (universal links, app links, `headcanon://`) to `app/s/[slug]/e/[number].tsx`, and a second reader of the launch URL would navigate twice. The adapters are `noDeferredLinks` (no App ID) and `metaDeferredLinks`: a dynamic import of `react-native-fbsdk-next`, then `Settings.initializeSDK()` and `AppLink.fetchDeferredAppLink()`. Any failure, or no answer within 3 s, counts as null.
+- **`s/[slug]/e/[number]`** (`src/links/EpisodeLinkScreen.tsx`) looks the Episode up in `GET /series/{slug}` and calls `router.dismissTo(feedAt(id))` (04's nonce, so the For You underneath is reused). An unknown Series or Episode does `dismissTo('/')`, and a network failure offers Try again. `Root.tsx` gives the route `animation: 'none'`.
+- **The first launch** (`src/links/FirstLaunchLink.tsx`, which wraps the For You tab in `app/(tabs)/index.tsx`) asks Meta once per install. It holds the cold open on Loading meanwhile, so episode 1 never loads, and saves `deferred_link_checked` afterwards. It doesn't ask when For You opens at `from_episode`, so a link that launched the app wins. An Episode link (`https://{any host}/s/…` or `headcanon://s/…`) goes through `/s/{slug}/e/{n}`; anything else lets the cold open go ahead.
+- **Meta SDK**: `react-native-fbsdk-next` ^13.4.3 (FBSDK 18). `app.config.ts` adds its plugin only when `EXPO_PUBLIC_FACEBOOK_APP_ID` is set, with advertiser-id collection, automatic app events and auto-init on (Meta's deferred links need the advertiser id), and no ATT prompt. Its native code is linked into **every** build, because autolinking can't depend on env, and its iOS AppDelegate subscriber always runs. I read FBSDKCoreKit v18.0.0's source: without an App ID, launch only logs a warning, and `validateAppID` throws only from login and share requests, which we never make. Android's init provider catches a missing id. Still, launch one build without the App ID on a device. On iOS, deferred links need ATT granted in both apps (per the fbsdk README), so in v1 expect them mostly on Android.
+- **`app.config.ts`** adds `applinks:{host}` and an `autoVerify` intent filter (`https`, the host, `pathPrefix /s/`) only when `EXPO_PUBLIC_LINK_HOST` is set and isn't `localhost`.
+
+### For later tickets
+
+- **07 (share):** `share_url` comes from `AppLinks::episodeLink()`. The same URL opens the app when it's installed and the landing page when it isn't.
+- **Deferred-link edge cases:** if the first launch came from a link, Meta is asked on the next cold open instead, which could jump to an ad's Episode once. `expo-secure-store` items survive an iOS reinstall, so `deferred_link_checked`, like `install_id`, does too, and an iOS reinstall from an ad gets no deferred link. Move the flag out of the keychain if that matters.
+- **Real app icon:** replace the "H" tile in `resources/views/landing/episode.blade.php`, and use it as the `og:image` fallback for a Series without a poster (that tag is left out for now).
+- **Testing:** `renderApp({ links: createFakeLinks({ deferredLink }) })` from `test/fake-links.ts`, whose default answers null. `renderApp` passes one by default. Backend Blade page tests need `$this->withoutVite()`. `LandingPageTest` defines the global constants `IPHONE`, `ANDROID_PHONE` and `DESKTOP`, so don't reuse those names.

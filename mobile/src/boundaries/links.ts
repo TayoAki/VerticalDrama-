@@ -1,14 +1,20 @@
 /**
- * How the app was opened: universal links to /s/{slug}/e/{number} and Meta's
- * deferred app link after a fresh install. Not implemented yet: ticket 08 adds
- * the adapter and its fake, and may refine this shape.
+ * Meta's deferred app link: the Episode link an ad pointed at, which Meta
+ * hands to the first launch after someone installs the app from that ad.
+ *
+ * Links that open the app directly (universal links, Android app links and
+ * the `headcanon://` scheme) need no boundary: Expo Router routes them to
+ * `app/s/[slug]/e/[number].tsx` itself.
  */
 export type Links = {
-  /** The URL that opened the app, if any. */
-  getInitialUrl(): Promise<string | null>;
   /**
-   * The Meta deferred app link on the first launch after installing from an ad.
-   * Always null when EXPO_PUBLIC_FACEBOOK_APP_ID is not set.
+   * The deferred app link for this install, or null when there is none. Always
+   * null when EXPO_PUBLIC_FACEBOOK_APP_ID is not set.
    */
   getDeferredLink(): Promise<string | null>;
+};
+
+/** Builds without a Facebook App ID: there is never a deferred link. */
+export const noDeferredLinks: Links = {
+  getDeferredLink: async () => null,
 };

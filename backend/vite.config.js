@@ -6,7 +6,8 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js'],
+            // landing.* is the web landing page (/s/{slug}/e/{number}); it bundles hls.js.
+            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/css/landing.css', 'resources/js/landing.js'],
             refresh: true,
             fonts: [
                 bunny('Instrument Sans', {

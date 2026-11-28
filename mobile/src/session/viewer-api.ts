@@ -1,5 +1,5 @@
 import type { ApiClient } from '@/api/client';
-import type { FeedQuery, PlaybackRequest, ProgressRequest, UpdateMeRequest } from '@/api/types';
+import type { CastBallotRequest, FeedQuery, PlaybackRequest, ProgressRequest, UpdateMeRequest } from '@/api/types';
 
 import type { ViewerSession } from './viewer-session';
 
@@ -19,6 +19,9 @@ export function createViewerApi(api: ApiClient, { authorized }: Pick<ViewerSessi
       authorized((token) => api.startPlayback(token, episodeId, body)),
     saveProgress: (episodeId: number, body: ProgressRequest) =>
       authorized((token) => api.saveProgress(token, episodeId, body)),
+    getEpisodeVote: (episodeId: number) => authorized((token) => api.getEpisodeVote(token, episodeId)),
+    castBallot: (voteId: number, body: CastBallotRequest) =>
+      authorized((token) => api.castBallot(token, voteId, body)),
   };
 }
 

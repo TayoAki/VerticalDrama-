@@ -28,8 +28,8 @@ final class Feed
 
     /**
      * Each Episode comes with its `series` (counting its dropped Episodes),
-     * its `cuts`, the Viewer's `watchProgress`, `likes_count` and whether the
-     * Viewer `liked` it.
+     * its `cuts`, the Viewer's `watchProgress`, `likes_count`, whether the
+     * Viewer `liked` it and whether it has a Vote (`vote_exists`).
      *
      * A `$fromEpisodeId` the Viewer can't see (unknown, or before its Drop)
      * is ignored, so a stale link still opens the feed.
@@ -54,6 +54,7 @@ final class Feed
             ->with(['cuts', 'watchProgress' => fn ($query) => $query->whereBelongsTo($viewer)])
             ->withCount('likes')
             ->withExists(['likes as liked' => fn ($query) => $query->whereBelongsTo($viewer)])
+            ->withExists('vote')
             ->get();
 
         $start = $from === null

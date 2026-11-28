@@ -23,6 +23,40 @@ function fromEnv(name: string, fallback: string): string {
 const iosBundleId = fromEnv('IOS_BUNDLE_ID', DEFAULT_APP_ID);
 const androidPackage = fromEnv('ANDROID_PACKAGE', DEFAULT_APP_ID);
 
+/**
+ * The host of Headcanon links (https://{host}/s/{slug}/e/{number}), the host
+ * part of the backend's APP_URL. The app claims those links on both platforms,
+ * and the backend's /.well-known/apple-app-site-association and
+ * /.well-known/assetlinks.json say it may. A build for localhost claims none.
+ */
+const linkHost = fromEnv('EXPO_PUBLIC_LINK_HOST', 'localhost');
+const claimsLinks = linkHost !== 'localhost';
+
+/**
+ * Meta's SDK, for the deferred app link that opens a fresh install from an ad
+ * on the ad's Episode. Only builds with a Facebook App ID configure it. Meta
+ * matches the install to the ad by the advertiser id and counts installs from
+ * app events, so both are on: the store privacy answers must say so
+ * (docs/deploy.md → Meta).
+ */
+const facebookAppId = fromEnv('EXPO_PUBLIC_FACEBOOK_APP_ID', '');
+const facebookPlugin: NonNullable<ExpoConfig['plugins']> = facebookAppId
+  ? [
+      [
+        'react-native-fbsdk-next',
+        {
+          appID: facebookAppId,
+          clientToken: fromEnv('EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN', ''),
+          displayName: 'Headcanon',
+          scheme: `fb${facebookAppId}`,
+          advertiserIDCollectionEnabled: true,
+          autoLogAppEventsEnabled: true,
+          isAutoInitEnabled: true,
+        },
+      ],
+    ]
+  : [];
+
 const ios: ExpoConfig['ios'] = {
   bundleIdentifier: iosBundleId,
   supportsTablet: false,
@@ -31,6 +65,8 @@ const ios: ExpoConfig['ios'] = {
     // Store Connect doesn't ask about export compliance on every build.
     usesNonExemptEncryption: false,
   },
+  // Universal links: Episode links open the app (needs the Associated Domains capability).
+  associatedDomains: claimsLinks ? [`applinks:${linkHost}`] : undefined,
 };
 
 const android: ExpoConfig['android'] = {
@@ -42,6 +78,17 @@ const android: ExpoConfig['android'] = {
     monochromeImage: './assets/android-icon-monochrome.png',
   },
   predictiveBackGestureEnabled: false,
+  // App links: Episode links open the app, verified against assetlinks.json.
+  intentFilters: claimsLinks
+    ? [
+        {
+          action: 'VIEW',
+          autoVerify: true,
+          data: [{ scheme: 'https', host: linkHost, pathPrefix: '/s/' }],
+          category: ['BROWSABLE', 'DEFAULT'],
+        },
+      ]
+    : undefined,
 };
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
@@ -56,7 +103,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   backgroundColor: '#000000',
   ios,
   android,
-  plugins: ['expo-router', 'expo-status-bar', 'expo-secure-store', 'expo-font', 'expo-asset', 'expo-video'],
+  plugins: [
+    'expo-router',
+    'expo-status-bar',
+    'expo-secure-store',
+    'expo-font',
+    'expo-asset',
+    'expo-video',
+    ...facebookPlugin,
+  ],
   // Keeps extra.eas.projectId, which `eas init` writes to app.json.
   extra: { ...config.extra },
 });

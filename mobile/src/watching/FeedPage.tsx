@@ -241,7 +241,7 @@ function RailButton({
   );
 }
 
-/** A Locked episode: the blurred poster and a way to Plus (the paywall itself is ticket 05). */
+/** A Locked episode: the blurred Series poster and a way to Plus, which opens the paywall. */
 function LockedEpisode({ item }: { item: FeedItem }) {
   const router = useRouter();
 

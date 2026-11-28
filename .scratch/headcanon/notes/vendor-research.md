@@ -18,6 +18,7 @@ Read from the vendors' docs. Algorithms are not yet checked against test vectors
 - Directory tokens reject extra query params. If a player appends any, sign with `token_ignore_params=true` as well.
 - Reference implementations: https://github.com/BunnyWay/BunnyCDN.TokenAuthentication (`php/url_signing.php`, `python3/token.py`). Docs: https://bunny.net/docs/cdn/security/token-authentication/advanced
 - Thumbnail: `https://{cdn_host}/{guid}/thumbnail.jpg`. The `/{guid}/` directory token covers it too.
+- Single-file token (fix pass): the reference code's query form with `is_directory = false` and no `path_allowed` signs `url_path + expires` only and returns `https://{cdn_host}/{guid}/thumbnail.jpg?token={token}&expires={exp}`. Bunny checks it against the requested path, so it opens that file and nothing else. Locked episodes' frames use it.
 
 ## Bunny Stream API
 - Auth header: `AccessKey: {BUNNY_STREAM_API_KEY}`. Each library has its own key.

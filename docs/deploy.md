@@ -122,8 +122,9 @@ Every Cut is a video in one Bunny Stream library, served as HLS from the library
 
 How the backend uses them:
 
-- Playback URLs are signed with Bunny's advanced token authentication in path form, with `token_path=/{guid}/`, so child playlists, segments and the thumbnail inherit the token. They expire after 6 hours. The algorithm is in `.scratch/headcanon/notes/vendor-research.md`.
-- The web landing page signs a playlist only for a Free episode. For a Locked one it signs nothing, not even a thumbnail (that token would cover the playlist too), and shows the Series poster.
+- Playback URLs are signed with Bunny's advanced token authentication in path form, with `token_path=/{guid}/`, so child playlists and segments inherit the token. They expire after 6 hours. The algorithm is in `.scratch/headcanon/notes/vendor-research.md`.
+- A Locked episode's frame (`frame_url`, which the paywall blurs) is the video's `thumbnail.jpg` with a token for that one file, in the query form without `token_path`: its signature covers only that path and the expiry, so it can't open the playlist.
+- The web landing page signs a playlist only for a Free episode. For a Locked one it signs nothing and shows the Series poster.
 - The webhook is signed: `X-BunnyStream-Signature` is the hex HMAC-SHA256 of the raw body, keyed with the **Read-Only API key**. If you rotate that key, update `BUNNY_STREAM_READONLY_API_KEY` at the same time, or every webhook fails. Status 3 (finished) and 4 (first resolution finished) mark a Cut ready, and 5 marks it failed.
 
 ## RevenueCat

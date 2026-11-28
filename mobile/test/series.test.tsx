@@ -84,7 +84,38 @@ describe('the Series page', () => {
 
     expect(await screen.findByText('EP 1 of 3')).toBeOnTheScreen();
     expect(screen).toHavePathname('/');
-    expect(screen).toHaveSearchParams({ from_episode: '101' });
+    expect(screen).toHaveSearchParams({ from_episode: '101', jump: expect.any(String) });
+  });
+
+  it('opens a playable Episode in the For You tab it came from, not a second one on top', async () => {
+    const api = seriesApi();
+    api.getDiscover.mockResolvedValue({
+      sections: [{ trope: 'enemies_to_lovers', label: 'Enemies to lovers', series: [missMalfoid] }],
+    });
+    // The Viewer's Resume point is episode 2.
+    api.getFeed.mockResolvedValueOnce({
+      items: [aFeedItem({ episode: { id: 102, number: 2, title: 'Episode 2' }, series: missMalfoid })],
+    });
+    const user = userEvent.setup();
+    await renderApp({ api });
+    expect(await screen.findByText('EP 2 of 3')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: /Discover/ }));
+    await user.press(await screen.findByRole('link', { name: /^Miss Malfoid/ }));
+
+    await user.press(await screen.findByRole('button', { name: 'EP 1 · Accident #1 · Play' }));
+
+    expect(await screen.findByText('EP 1 of 3')).toBeOnTheScreen();
+    expect(screen.getAllByLabelText('For You feed', { includeHiddenElements: true })).toHaveLength(1);
+  });
+
+  it('opens the paywall for a Locked episode', async () => {
+    const user = userEvent.setup();
+    await renderApp({ api: seriesApi(), initialUrl: '/series/miss-malfoid' });
+
+    await user.press(await screen.findByRole('button', { name: 'EP 8 · The Howler · Locked' }));
+
+    expect(screen).toHavePathname('/paywall');
+    expect(screen).toHaveSearchParams({ series_id: String(missMalfoid.id), episode_number: '8' });
   });
 
   it('shows a Coming soon Series with its Drop date and no Episodes yet', async () => {

@@ -76,7 +76,7 @@ function SeriesPage({ page: { series, episodes } }: { page: SeriesResponse }) {
       ) : (
         <View>
           {episodes.map((episode) => (
-            <EpisodeRow key={episode.id} episode={episode} />
+            <EpisodeRow key={episode.id} episode={episode} seriesId={series.id} />
           ))}
         </View>
       )}

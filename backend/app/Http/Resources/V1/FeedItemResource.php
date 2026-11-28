@@ -26,7 +26,7 @@ final class FeedItemResource extends JsonResource
             'episode' => EpisodeSummaryResource::make($this->resource),
             'series' => SeriesCardResource::make($series),
             'episode_count' => $series->dropped_episodes_count,
-            // Likes (ticket 07) and Votes (ticket 06) fill these in.
+            // Likes (ticket 07) fill these in.
             'like_count' => 0,
             'liked' => false,
             'share_url' => rtrim((string) config('app.url'), '/')."/s/{$series->slug}/e/{$this->number}",
@@ -34,7 +34,8 @@ final class FeedItemResource extends JsonResource
             // token covers the whole video directory, playlist included, so one
             // must never be signed for an Episode the Viewer can't play.
             'poster_url' => $series->posterUrl(),
-            'has_vote' => false,
+            // Open or closed: the app shows a closed Vote's winner at the Cliffhanger too.
+            'has_vote' => (bool) $this->vote_exists,
         ];
     }
 }

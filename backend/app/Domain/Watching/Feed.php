@@ -31,14 +31,18 @@ final class Feed
      * its `cuts`, the Viewer's `watchProgress`, `likes_count`, whether the
      * Viewer `liked` it and whether it has a Vote (`vote_exists`).
      *
-     * A `$fromEpisodeId` the Viewer can't see (unknown, or before its Drop)
-     * is ignored, so a stale link still opens the feed.
+     * A `$fromEpisodeId` the Viewer can't see (unknown, before its Drop, or
+     * of a Series that isn't Live) is ignored, so a stale link still opens
+     * the feed.
      *
      * @return Collection<int, Episode>
      */
     public function for(Viewer $viewer, ?int $fromEpisodeId = null): Collection
     {
-        $from = $fromEpisodeId === null ? null : Episode::query()->dropped()->find($fromEpisodeId);
+        $from = $fromEpisodeId === null ? null : Episode::query()
+            ->dropped()
+            ->whereHas('series', fn ($query) => $query->where('status', SeriesStatus::Live))
+            ->find($fromEpisodeId);
 
         $seriesId = $from?->series_id ?? $this->lastWatchedLiveSeriesId($viewer) ?? Series::query()
             ->where('status', SeriesStatus::Live)

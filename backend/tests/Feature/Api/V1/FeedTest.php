@@ -246,6 +246,10 @@ it('falls back to the usual feed when from_episode names no Episode the Viewer c
         ->watchable()
         ->create(['number' => 4, 'drops_at' => '2026-12-02 17:00:00'])->id,
     'one that doesn’t exist' => fn () => 999,
+    'one of a Coming soon Series' => fn () => Episode::factory()
+        ->for(Series::factory()->comingSoon()->state(['sort_order' => 2]))
+        ->watchable()
+        ->create(['number' => 1])->id,
 ]);
 
 it('rejects a from_episode that isn’t an Episode id', function () {

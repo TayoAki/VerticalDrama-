@@ -8,6 +8,8 @@ use App\Integrations\Apple\AppleId;
 use App\Integrations\Apple\FakeAppleId;
 use App\Integrations\Bunny\BunnyStream;
 use App\Integrations\Bunny\FakeBunnyStream;
+use App\Integrations\Expo\ExpoPush;
+use App\Integrations\Expo\FakeExpoPush;
 use App\Integrations\RevenueCat\FakeRevenueCat;
 use App\Integrations\RevenueCat\RevenueCat;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
@@ -24,5 +26,6 @@ abstract class TestCase extends BaseTestCase
         $this->app->instance(BunnyStream::class, new FakeBunnyStream);
         $this->app->instance(RevenueCat::class, new FakeRevenueCat);
         $this->app->instance(AppleId::class, new FakeAppleId);
+        $this->app->instance(ExpoPush::class, new FakeExpoPush);
     }
 }

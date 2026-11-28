@@ -14,6 +14,7 @@ import { colors } from '@/theme';
 import { EpisodeRow } from './EpisodeRow';
 import { episodeCount, formatDropDate } from './format';
 import { Poster } from './Poster';
+import { ReminderButton } from './ReminderButton';
 
 /**
  * A Series page (flow 4): poster, World, Trope, synopsis, the fan-fiction
@@ -63,6 +64,11 @@ function SeriesPage({ page: { series, episodes } }: { page: SeriesResponse }) {
           {series.world} · {series.trope_label}
         </Text>
         <Text style={[styles.status, series.status === 'live' && styles.live]}>{status}</Text>
+        {series.status === 'coming_soon' ? (
+          <View style={styles.reminder}>
+            <ReminderButton series={series} />
+          </View>
+        ) : null}
       </View>
 
       <Text style={styles.synopsis}>{series.synopsis}</Text>
@@ -117,6 +123,10 @@ const styles = StyleSheet.create({
   },
   live: {
     color: colors.accent,
+  },
+  reminder: {
+    alignSelf: 'stretch',
+    marginTop: 10,
   },
   synopsis: {
     color: colors.text,

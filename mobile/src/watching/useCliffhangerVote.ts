@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '@/api/client';
 import type { Vote } from '@/api/types';
 import { usePlayer } from '@/boundaries/AppProviders';
+import { useOfferNotifications } from '@/push/useOfferNotifications';
 import { useViewerApi } from '@/session/SessionProvider';
 
 /** The vote card of the playing Episode, as it shows now. */
@@ -45,6 +46,7 @@ export function useCliffhangerVote({
 }): CliffhangerVote {
   const api = useViewerApi();
   const player = usePlayer();
+  const offerNotifications = useOfferNotifications();
   const [vote, setVote] = useState<Vote | null>(null);
   const [reached, setReached] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -101,7 +103,11 @@ export function useCliffhangerVote({
       setSending(true);
       setFailed(false);
       api.castBallot(vote.id, { option_id: optionId }).then(
-        ({ vote: counted }) => setVote(counted),
+        ({ vote: counted }) => {
+          setVote(counted);
+          // "Your ending dropped" needs notifications: the first Ballot is a moment to ask.
+          offerNotifications({ reason: 'ballot' });
+        },
         (error: unknown) => {
           if (error instanceof ApiError && (error.status === 409 || error.status === 422)) {
             // Counted already (on another device) or closed meanwhile: show the Vote as it stands.
@@ -121,7 +127,7 @@ export function useCliffhangerVote({
         },
       );
     },
-    [api, episodeId, vote],
+    [api, episodeId, vote, offerNotifications],
   );
 
   const putAway = useCallback(() => setDismissed(true), []);

@@ -11,6 +11,7 @@ import type {
   Playback,
   PlaybackRequest,
   ProgressRequest,
+  PushTokenRequest,
   ReportRequest,
   SeriesCard,
   SeriesDetail,
@@ -156,7 +157,11 @@ function asSeenByViewer(vote: Vote): Vote {
 export type FakeCatalogue = {
   /** GET /discover's sections, in the order the backend would send them. */
   discover?: DiscoverSection[];
-  /** GET /series/{slug} answers for each of these; any other slug is a 404. */
+  /**
+   * GET /series/{slug} answers for each of these; any other slug is a 404.
+   * Discover and the Series page show `reminded` as the Viewer set it: PUT and
+   * DELETE /series/{id}/reminder change it, and a Live Series gets none.
+   */
   series?: SeriesResponse[];
   /**
    * GET /feed's items, from the Resume point on. With `from_episode`, the feed
@@ -233,6 +238,12 @@ export function createFakeApi({
     ...series.map((page) => page.series),
     ...continueWatching.map((item) => item.series),
   ];
+  // The Series with a Reminder, by id: those the catalogue lists as reminded, then as set and removed.
+  const reminders = new Set(knownSeries.filter((card) => card.reminded).map((card) => card.id));
+
+  function withReminder<T extends SeriesCard>(card: T): T {
+    return { ...card, reminded: reminders.has(card.id) };
+  }
 
   function likesOf(episodeId: number): LikeResponse {
     const item = feed.find((candidate) => candidate.episode.id === episodeId);
@@ -329,7 +340,7 @@ export function createFakeApi({
 
     getDiscover: jest.fn(async (token: string) => {
       viewerFor(token);
-      return { sections: discover };
+      return { sections: discover.map((section) => ({ ...section, series: section.series.map(withReminder) })) };
     }),
 
     getSeries: jest.fn(async (token: string, slug: string) => {
@@ -339,7 +350,7 @@ export function createFakeApi({
         throw new ApiError(404, { message: 'Not Found' });
       }
       return {
-        ...found,
+        series: withReminder(found.series),
         episodes: found.episodes.map((episode) => ({ ...episode, access: accessFor(viewer, episode.access) })),
       };
     }),
@@ -456,6 +467,27 @@ export function createFakeApi({
       viewerFor(token);
       seriesCard(seriesId);
       continuing = continuing.filter((item) => item.series.id !== seriesId);
+    }),
+
+    setReminder: jest.fn(async (token: string, seriesId: number) => {
+      viewerFor(token);
+      // Like the backend, a Live Series gets no Reminder: there is nothing to wait for.
+      if (seriesCard(seriesId).status === 'live') {
+        return { reminded: false };
+      }
+      reminders.add(seriesId);
+      return { reminded: true };
+    }),
+
+    removeReminder: jest.fn(async (token: string, seriesId: number) => {
+      viewerFor(token);
+      seriesCard(seriesId);
+      reminders.delete(seriesId);
+      return { reminded: false };
+    }),
+
+    registerPushToken: jest.fn(async (token: string, _body: PushTokenRequest) => {
+      viewerFor(token);
     }),
 
     signInWithApple: jest.fn(async (token: string, { identity_token }: Parameters<ApiClient['signInWithApple']>[1]) => {

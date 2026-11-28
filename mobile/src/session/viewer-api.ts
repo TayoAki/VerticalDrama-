@@ -4,6 +4,7 @@ import type {
   FeedQuery,
   PlaybackRequest,
   ProgressRequest,
+  PushTokenRequest,
   ReportRequest,
   SignInWithAppleRequest,
   UpdateMeRequest,
@@ -44,6 +45,9 @@ export function createViewerApi(api: ApiClient, { authorized }: Pick<ViewerSessi
     deleteMe: () => authorized((token) => api.deleteMe(token)),
     reportEpisode: (episodeId: number, body: ReportRequest) =>
       authorized((token) => api.reportEpisode(token, episodeId, body)),
+    setReminder: (seriesId: number) => authorized((token) => api.setReminder(token, seriesId)),
+    removeReminder: (seriesId: number) => authorized((token) => api.removeReminder(token, seriesId)),
+    registerPushToken: (body: PushTokenRequest) => authorized((token) => api.registerPushToken(token, body)),
   };
 }
 

@@ -20,7 +20,7 @@ Where this page names a dashboard menu that hasn't been checked against the vend
 4. [Apple](#apple): the App ID, the App Store Connect app and the weekly subscription.
 5. [Google Play](#google-play): the app, the weekly subscription and the signing fingerprints.
 6. [Meta](#meta): the Pixel and the Facebook app (optional until ads run).
-7. [Expo and EAS](#mobile-builds-eas): the EAS project.
+7. [Expo and EAS](#mobile-builds-eas): the EAS project, and the [push credentials](#push-credentials) (an APNs key, and a Firebase project for FCM).
 8. Write the environment to Laravel Cloud and EAS, then do the [first builds](#first-builds) and the [smoke test](#smoke-test).
 
 ## Laravel Cloud
@@ -53,8 +53,8 @@ On the infrastructure canvas: **Add database** → **Laravel Serverless Postgres
 
 Click the App cluster on the canvas:
 
-- **Scheduler: on.** Cloud runs `schedule:run` every minute. With more than one replica, scheduled tasks need `onOneServer()`.
-- **Background processes → New background process → Queue worker**, 1 process. It runs `queue:work` on the `database` connection (`QUEUE_CONNECTION=database`). Each process runs on every replica. Cloud restarts workers after each deploy, so no deploy command does it. Queued jobs send pushes, stream uploaded Cuts to Bunny, and so on.
+- **Scheduler: on. It's required.** Cloud runs `schedule:run` every minute. `routes/console.php` schedules `votes:notify-ending-dropped` every minute: an Episode Drops at its `drops_at` with nothing saved, so this is how the backend notices that the Episode resolving a Vote has dropped and sends "Your ending dropped". With the Scheduler off, those pushes never go out. The task is `withoutOverlapping()->onOneServer()`, so it's already safe with more replicas; give any later scheduled task `onOneServer()` too.
+- **Background processes → New background process → Queue worker**, 1 process. **It's required.** It runs `queue:work` on the `database` connection (`QUEUE_CONNECTION=database`). Each process runs on every replica. Cloud restarts workers after each deploy, so no deploy command does it. Queued jobs send every push (`SendGoLiveReminders` when Staff switch a Series to Live, `SendEndingDropped`, and `CheckPushReceipts` 15 minutes later to forget uninstalled devices), stream uploaded Cuts to Bunny, and so on. Without the worker, a Series goes Live and nobody hears.
 - **Scale to zero: off.** Queued jobs don't wake a sleeping environment, so with it on, pushes and uploads would wait for the next web request.
 - **Replicas: one, for now.** Each replica has its own ephemeral disk, which every deploy resets. While Cut uploads go to a local temporary disk before the queued job streams them to Bunny (ticket 02), the web request and the worker must share a replica. To scale out, attach **Laravel Object Storage** (it injects `FILESYSTEM_DISK` and S3 credentials, and needs `league/flysystem-aws-s3-v3`) and put the upload disks there: name its disk in `CUT_UPLOADS_DISK` (where uploaded Cuts wait for the queued job) and `LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK` (Livewire's in-progress uploads). Series posters are on the `public` disk for now, so on Cloud they don't survive a deploy either; move them to Object Storage or Bunny Storage before launch.
 
@@ -149,7 +149,7 @@ RevenueCat is the source of truth for Plus (ADR 0003). The app user ID is the Vi
 
 How the backend reads the webhook (`RecordPlusEvent`):
 
-- An event is handled once, by its `id`: retries reuse it. Every event except `TEST` is logged to `plus_events`, with its type, product, USD `price` (negative for a refund), `environment` and the `paywall_series` attribute as `paywall_series_id`. The Partner revenue report (ticket 11) should leave `SANDBOX` rows out.
+- An event is handled once, by its `id`: retries reuse it. Every event except `TEST` is logged to `plus_events`, with its type, product, USD `price` (negative for a refund), `environment` and the `paywall_series` attribute as `paywall_series_id`. The CMS's **Partner revenue** page sums the `PRODUCTION` rows by `paywall_series_id` and the Series' Partner, for whole UTC days by `occurred_at` (RevenueCat's `event_timestamp_ms`). Its revenue is RevenueCat's gross USD `price`, before store fees and taxes, so it won't match the store payouts or RevenueCat's proceeds charts.
 - Events for a product attached to `plus` set the Viewer's `plus_expires_at` from `expiration_at_ms`. `INITIAL_PURCHASE`, `RENEWAL`, `UNCANCELLATION`, `PRODUCT_CHANGE` and `SUBSCRIPTION_EXTENDED` mean it renews. `CANCELLATION` (a refund too, whose expiry RevenueCat moves to the refund) and `EXPIRATION` mean it doesn't. `BILLING_ISSUE` keeps Plus until `grace_period_expiration_at_ms`, if the store gives a grace period, and marks it as not renewing. Other types are only logged.
 - The Viewer is every Viewer among `app_user_id`, `aliases` and `original_app_user_id`, so a purchase made while RevenueCat knew the customer by an anonymous id (`$RCAnonymousID:…`) still finds its Viewer.
 - An event generated before the state a Viewer already mirrors (a later event, or a REST refresh) is logged and ignored, so a late retry can't undo a newer change.
@@ -264,9 +264,34 @@ eas submit --profile production --platform android --latest   # internal track
 
 ### Push credentials
 
-- iOS: `eas credentials -p ios` → Push Notifications → set up an APNs key (EAS can create one).
-- Android: Expo sends pushes through FCM, which needs a Firebase project and its FCM V1 service account key, uploaded under expo.dev → your project → Credentials. *Ticket 09: record the exact steps, and any `google-services.json` the app config needs, here.*
-- `EXPO_ACCESS_TOKEN` is needed only if you turn on **Enhanced security for push notifications** in the Expo project's settings.
+The backend sends every push through Expo's push service (`https://exp.host/--/api/v2/push/send`), and Expo passes it on to Apple (APNs) and Google (FCM). Expo holds the credentials for both, per EAS project. The app asks for an Expo push token with the EAS project id (`extra.eas.projectId`, which `eas init` writes to `mobile/app.json`), so push needs `eas init` done first. The wizard's stage 7 walks through all of this. By hand:
+
+**iOS: an APNs key.** A paid Apple Developer account is needed.
+
+- The easy way: on the first `eas build --platform ios`, answer yes to "Setup Push Notifications for your project" and let EAS generate an Apple Push Notifications service key.
+- Or beforehand: `cd mobile && eas credentials -p ios` → production → Push Notifications → set up a push key (EAS can generate it).
+- One APNs key serves every app in the team, and a new one doesn't change anyone's Expo push token.
+- The `expo-notifications` config plugin adds the `aps-environment` entitlement, and EAS turns on the Push Notifications capability for the App ID when it builds.
+
+**Android: Firebase (FCM V1).**
+
+1. [Firebase console](https://console.firebase.google.com) → **Create a project** (Analytics isn't needed) → **Add app** → Android, with the package `ANDROID_PACKAGE`. Download `google-services.json`.
+2. **Give it to the build.** `app.config.ts` reads its path from `GOOGLE_SERVICES_JSON` and passes it to the build as `android.googleServicesFile`. The file names this deployment's package, so it's gitignored: keep it at `mobile/google-services.json` and upload it to EAS as a **file** variable (EAS gives builds its path):
+
+   ```sh
+   cd mobile
+   eas env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json \
+     --visibility secret --environment production --environment preview --environment development --force
+   ```
+
+   For a local build (`expo prebuild` or `expo run:android`), put `GOOGLE_SERVICES_JSON=./google-services.json` in `mobile/.env.local`. Don't put it in `mobile/.env`: the wizard pushes that file to EAS as text, which would replace the file variable with a path that doesn't exist on the build server. Without the file, Android builds still run but get no push token.
+3. **The FCM V1 key.** Firebase → Project settings → **Service accounts** → **Generate new private key** → Generate key. Keep the JSON out of git. Upload it with `eas credentials -p android` → production → **Google Service Account** → **Manage your Google Service Account Key for Push Notifications (FCM V1)** → **Set up a Google Service Account Key for Push Notifications (FCM V1)** → **Upload a new service account key**. Or upload it under expo.dev → your project → **Credentials** → Android → your application identifier → **FCM V1 service account key**. A reused key's Google principal needs the **Firebase Cloud Messaging API Admin** role.
+
+**`EXPO_ACCESS_TOKEN`** (backend, optional) is needed only if you turn on **Enhanced security for push notifications** in the Expo project. Then every send must carry it as a Bearer token: create one under expo.dev → Account settings → Access tokens.
+
+**What the backend does with Expo's answers.** A ticket that says `DeviceNotRegistered` forgets that device at once. The rest are checked against their receipts 15 minutes later by `CheckPushReceipts`, which forgets devices Apple or Google report unregistered (the app was uninstalled, or notifications were turned off). The app registers its token again on its next launch with permission. Other receipt errors are logged as "A push was not delivered.", with the error code: `InvalidCredentials` means a push key above needs uploading again, and `MismatchSenderId` means the FCM key and `google-services.json` come from different Firebase projects.
+
+The exact menu labels are from Expo's docs (Nov 2026) and haven't been checked against expo.dev's current UI.
 
 ## Environment variables
 
@@ -307,8 +332,9 @@ Every variable in `backend/.env.example` and `mobile/.env.example`, and where it
 | `IOS_BUNDLE_ID`, `ANDROID_PACKAGE` | the same store ids as the backend | wizard stage 3 |
 | `EXPO_PUBLIC_REVENUECAT_IOS_KEY`, `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` | each RevenueCat app's public SDK key | wizard stage 3 |
 | `EXPO_PUBLIC_FACEBOOK_APP_ID`, `EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN` | optional, [Meta](#meta) | wizard stage 6 |
+| `GOOGLE_SERVICES_JSON` | a **file** variable: Firebase's `google-services.json` for `ANDROID_PACKAGE` ([push credentials](#push-credentials)) | wizard stage 7 (`eas env:create --type file`); empty in `mobile/.env` |
 
-The wizard writes them to `mobile/.env` and pushes them to EAS in stage 8. Empty values aren't pushed.
+The wizard writes the others to `mobile/.env` and pushes them to EAS in stage 8. Empty values aren't pushed.
 
 ## Smoke test
 
@@ -337,6 +363,11 @@ Plus (05):
 - [ ] Closing the paywall goes back to episode 7, paused at its Cliffhanger, with no other offer.
 - [ ] The same on Android, from the internal track, with a licence-testing account.
 
+Partners (11):
+
+- [ ] Admin → Partners: add a Partner with a revenue share, then pick it on a Series' form. Partners then shows it makes 1 Series.
+- [ ] Admin → Partner revenue leaves the sandbox purchases above out. After the first real purchase, it shows one subscription started for the Series whose paywall sold it, and both CSV downloads open in a spreadsheet.
+
 Links and Meta (08):
 
 - [ ] `{APP_URL}/.well-known/apple-app-site-association` lists `{APPLE_TEAM_ID}.{IOS_BUNDLE_ID}` for `/s/*`.
@@ -350,7 +381,10 @@ Links and Meta (08):
 
 Push, account and reports (09, 10):
 
-- [ ] Set a Reminder on a Coming soon Series, switch it to Live in the admin, and the push arrives.
+- [ ] On a TestFlight build and an internal Android build: set a Reminder on a Coming soon Series. The primer sheet appears first, and the system prompt only after "Turn on notifications".
+- [ ] Switch that Series to Live in the admin. The push "{Series} is Live" arrives within a minute, and tapping it opens the Series page, from a cold start too.
+- [ ] Give a Vote a "Resolved by" Episode whose Drop is a few minutes away, and vote in it from the app. Once the Episode drops, "Your ending dropped" arrives within a minute or two (the Scheduler and the worker are both working), and tapping it opens For You on that Episode.
+- [ ] After uninstalling the app from one test phone and sending another push, Logs show no "A push was not delivered." with `InvalidCredentials` or `MismatchSenderId`.
 - [ ] Sign in with Apple links the Viewer, and Plus follows to a second device.
 - [ ] Plus bought on a phone before signing in stays after signing in there with an Apple ID already used on another phone (the app syncs the purchase to the signed-in Viewer, and RevenueCat sends a `TRANSFER`).
 - [ ] Delete account works and warns that the store subscription must be cancelled separately.

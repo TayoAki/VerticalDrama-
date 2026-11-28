@@ -12,7 +12,9 @@ use App\Http\Controllers\Api\V1\LikeController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\MyListController;
 use App\Http\Controllers\Api\V1\PlaybackController;
+use App\Http\Controllers\Api\V1\PushTokenController;
 use App\Http\Controllers\Api\V1\RefreshPlusController;
+use App\Http\Controllers\Api\V1\ReminderController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\RevenueCatWebhookController;
 use App\Http\Controllers\Api\V1\SeriesController;
@@ -54,6 +56,10 @@ Route::prefix('v1')->group(function () {
         Route::get('continue-watching', [ContinueWatchingController::class, 'index']);
         Route::delete('continue-watching/{series}', [ContinueWatchingController::class, 'destroy']);
 
+        Route::put('series/{series}/reminder', [ReminderController::class, 'update']);
+        Route::delete('series/{series}/reminder', [ReminderController::class, 'destroy']);
+        Route::put('push-tokens', [PushTokenController::class, 'update']);
+        Route::delete('push-tokens/{token}', [PushTokenController::class, 'destroy']);
         Route::post('episodes/{episode}/reports', [ReportController::class, 'store'])->middleware('throttle:10,1');
     });
 });

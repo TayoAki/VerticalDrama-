@@ -44,7 +44,7 @@ final class MyList
             ->join('saved_series', 'saved_series.series_id', '=', 'series.id')
             ->where('saved_series.viewer_id', $viewer->id)
             ->withCount('droppedEpisodes')
-            ->withExists(Series::savedBy($viewer))
+            ->withExists(Series::cardStateOf($viewer))
             // A save is never re-inserted, so the latest one has the highest id.
             ->orderByDesc('saved_series.id')
             ->get();

@@ -6,6 +6,7 @@ namespace App\Filament\Resources\Series\Schemas;
 
 use App\Domain\Catalogue\SeriesStatus;
 use App\Domain\Catalogue\Trope;
+use App\Models\Partner;
 use App\Models\Series;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DateTimePicker;
@@ -91,6 +92,15 @@ final class SeriesForm
                             ->label('Every character in this Series is 18 or older')
                             ->helperText('Required before the Series can be Live.')
                             ->columnSpanFull(),
+                    ]),
+                Section::make('Partner')
+                    ->schema([
+                        Select::make('partner_id')
+                            ->label('Partner')
+                            ->searchable()
+                            ->options(fn () => Partner::query()->orderBy('name')->pluck('name', 'id'))
+                            ->placeholder('None: Headcanon makes it')
+                            ->helperText('The outside fan-fiction page that makes this Series. It earns its revenue share of the Plus revenue this Series’ paywall brings in.'),
                     ]),
             ]);
     }

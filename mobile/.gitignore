@@ -34,6 +34,10 @@ yarn-error.*
 .env
 .env*.local
 
+# Firebase's Android config, which names this deployment's package; EAS builds
+# get it from the GOOGLE_SERVICES_JSON file variable (docs/deploy.md → Push credentials).
+google-services.json
+
 # jest
 coverage/
 

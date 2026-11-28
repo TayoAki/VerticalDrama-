@@ -12,9 +12,11 @@ import type {
   Playback,
   PlaybackRequest,
   ProgressRequest,
+  PushTokenRequest,
   RefreshPlusResponse,
   RegisterViewerRequest,
   RegisterViewerResponse,
+  ReminderResponse,
   ReportRequest,
   ReportResponse,
   SaveResponse,
@@ -131,6 +133,15 @@ export function createApiClient({ baseUrl, fetch: send = fetch }: { baseUrl: str
     /** Rejects with an `ApiError` of status 404 for an Episode nobody can see. */
     reportEpisode: (token: string, episodeId: number, body: ReportRequest) =>
       request<ReportResponse>('POST', `/episodes/${episodeId}/reports`, { token, body }),
+    /** Answers `{reminded: false}` for a Live Series, which there is nothing to wait for. */
+    setReminder: (token: string, seriesId: number) =>
+      request<ReminderResponse>('PUT', `/series/${seriesId}/reminder`, { token }),
+
+    removeReminder: (token: string, seriesId: number) =>
+      request<ReminderResponse>('DELETE', `/series/${seriesId}/reminder`, { token }),
+
+    registerPushToken: (token: string, body: PushTokenRequest) =>
+      request<void>('PUT', '/push-tokens', { token, body }),
   };
 }
 

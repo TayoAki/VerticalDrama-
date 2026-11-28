@@ -4,6 +4,7 @@ import { Linking } from 'react-native';
 import { ApiError } from '@/api/client';
 
 import { createFakePurchases, createFakeRevenueCat, type FakePlus } from './fake-purchases';
+import { createFakePush, FAKE_PUSH_TOKEN } from './fake-push';
 import { createFakeApi } from './fakes';
 import { renderApp } from './render';
 
@@ -112,15 +113,34 @@ describe('Settings', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Subscription, Not subscribed' })).toBeOnTheScreen());
   });
 
-  it('opens the phone’s settings for notifications', async () => {
-    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+  it.each(['granted', 'denied'] as const)(
+    'opens the phone’s settings for notifications once the Viewer has answered the prompt (%s)',
+    async (permission) => {
+      const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+      const push = createFakePush({ permission });
+      const user = userEvent.setup();
+      await renderApp({ push, initialUrl: '/settings' });
+
+      await user.press(
+        await screen.findByRole('button', { name: `Notifications, ${permission === 'granted' ? 'On' : 'Off'}` }),
+      );
+
+      expect(openSettings).toHaveBeenCalled();
+      expect(push.requestPermission).not.toHaveBeenCalled();
+      openSettings.mockRestore();
+    },
+  );
+
+  it('asks for notifications from Settings while the system prompt is still unused', async () => {
+    const push = createFakePush({ permission: 'undetermined', answer: 'granted' });
     const user = userEvent.setup();
-    await renderApp({ initialUrl: '/settings' });
+    const { api } = viewerWith(null);
+    await renderApp({ api, push, initialUrl: '/settings' });
 
-    await user.press(await screen.findByRole('button', { name: 'Notifications' }));
+    await user.press(await screen.findByRole('button', { name: 'Notifications, Off' }));
 
-    expect(openSettings).toHaveBeenCalled();
-    openSettings.mockRestore();
+    expect(await screen.findByRole('button', { name: 'Notifications, On' })).toBeOnTheScreen();
+    expect(api.registerPushToken).toHaveBeenCalledWith(expect.any(String), { token: FAKE_PUSH_TOKEN, platform: 'ios' });
   });
 
   it('saves the default Cut to the Viewer', async () => {

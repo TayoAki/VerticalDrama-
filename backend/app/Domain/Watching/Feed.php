@@ -49,7 +49,7 @@ final class Feed
             return new Collection;
         }
 
-        $series->loadCount('droppedEpisodes')->loadExists(Series::savedBy($viewer));
+        $series->loadCount('droppedEpisodes')->loadExists(Series::cardStateOf($viewer));
         $episodes = $series->droppedEpisodes()
             ->with(['cuts', 'watchProgress' => fn ($query) => $query->whereBelongsTo($viewer)])
             ->withCount('likes')

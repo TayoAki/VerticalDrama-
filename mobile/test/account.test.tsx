@@ -6,6 +6,7 @@ import { createMemoryStorage } from '@/boundaries/storage';
 
 import { createFakeAppleSignIn } from './fake-apple-sign-in';
 import { createFakePurchases, createFakeRevenueCat, type FakePlus } from './fake-purchases';
+import { createFakePush, FAKE_PUSH_TOKEN } from './fake-push';
 import { aViewer, createFakeApi } from './fakes';
 import { renderApp } from './render';
 
@@ -151,6 +152,33 @@ describe('Signing out', () => {
     expect(again).not.toBe(first);
     expect(purchases.configure).toHaveBeenLastCalledWith('viewer-2');
   });
+
+  it.each(['Sign out', 'Delete account'])(
+    'gives this phone’s notifications to the new anonymous Viewer after %s',
+    async (action) => {
+      const api = createFakeApi({ appleAccounts: { 'apple-sub-1': OLD_PHONE } });
+      const user = userEvent.setup();
+      await renderApp({ api, push: createFakePush({ permission: 'granted' }), initialUrl: '/settings' });
+      await signInFromSettings(user);
+
+      if (action === 'Sign out') {
+        await user.press(screen.getByRole('button', { name: 'Sign out' }));
+        await user.press(screen.getByRole('button', { name: 'Sign out of Headcanon' }));
+        await screen.findByRole('button', { name: 'Sign in' });
+      } else {
+        await user.press(screen.getByRole('button', { name: 'Delete account' }));
+        await user.press(await screen.findByRole('button', { name: 'Delete my account' }));
+        await screen.findByText('Your account is deleted.');
+      }
+
+      // PUT /push-tokens moves the device to whoever registers it last.
+      await waitFor(async () => {
+        const [bearer, body] = api.registerPushToken.mock.lastCall ?? [];
+        expect(body).toEqual({ token: FAKE_PUSH_TOKEN, platform: 'ios' });
+        expect((await api.getMe(bearer!)).viewer.id).toBe('viewer-2');
+      });
+    },
+  );
 
   it('keeps the Viewer signed in when they change their mind', async () => {
     const user = userEvent.setup();

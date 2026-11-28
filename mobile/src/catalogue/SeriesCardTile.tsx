@@ -1,15 +1,20 @@
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { SeriesCard } from '@/api/types';
 import { colors } from '@/theme';
 
 import { availability, episodeCount, formatDropDate } from './format';
 import { Poster } from './Poster';
+import { ReminderButton } from './ReminderButton';
 
 const CARD_WIDTH = 132;
 
-/** One Series in a Discover row (or the My List grid): poster, title, World and whether it's Live yet. */
+/**
+ * One Series in a Discover row (or the My List grid): poster, title, World and
+ * whether it's Live yet. A Coming soon one has "Remind me" under it, beside
+ * the link rather than inside it, so screen readers reach both.
+ */
 export function SeriesCardTile({ series, width = CARD_WIDTH }: { series: SeriesCard; width?: number }) {
   const router = useRouter();
   const label = [
@@ -21,28 +26,34 @@ export function SeriesCardTile({ series, width = CARD_WIDTH }: { series: SeriesC
   ].join(', ');
 
   return (
-    <Pressable
-      role="link"
-      accessibilityLabel={label}
-      onPress={() => router.push({ pathname: '/series/[slug]', params: { slug: series.slug } })}
-      style={({ pressed }) => [styles.card, { width }, pressed && styles.pressed]}
-    >
-      <Poster title={series.title} url={series.poster_url} width={width} />
-      <Text style={styles.title} numberOfLines={1}>
-        {series.title}
-      </Text>
-      <Text style={styles.world} numberOfLines={1}>
-        {series.world}
-      </Text>
-      <Text style={[styles.availability, series.status === 'live' && styles.live]} numberOfLines={1}>
-        {availability(series)}
-      </Text>
-    </Pressable>
+    <View style={[styles.card, { width }]}>
+      <Pressable
+        role="link"
+        accessibilityLabel={label}
+        onPress={() => router.push({ pathname: '/series/[slug]', params: { slug: series.slug } })}
+        style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+      >
+        <Poster title={series.title} url={series.poster_url} width={width} />
+        <Text style={styles.title} numberOfLines={1}>
+          {series.title}
+        </Text>
+        <Text style={styles.world} numberOfLines={1}>
+          {series.world}
+        </Text>
+        <Text style={[styles.availability, series.status === 'live' && styles.live]} numberOfLines={1}>
+          {availability(series)}
+        </Text>
+      </Pressable>
+      {series.status === 'coming_soon' ? <ReminderButton series={series} compact /> : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
+    gap: 8,
+  },
+  link: {
     gap: 4,
   },
   pressed: {

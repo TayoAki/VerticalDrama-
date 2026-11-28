@@ -272,6 +272,27 @@ it('keeps a Series out of Continue watching if the later removal says so', funct
     withViewerToken($token)->getJson('/api/v1/continue-watching')->assertExactJson(['items' => []]);
 });
 
+it('keeps Reminders and devices from both phones, so each device gets one push per Series', function () {
+    [$remindedOnBoth, $remindedOnNew] = Series::factory()->comingSoon()->count(2)->create();
+    $firstPhone = newInstall();
+    signInWithApple($firstPhone['token'], '001234.abcdef')->assertOk();
+    $newPhone = newInstall();
+    foreach ([[$firstPhone, 'ExponentPushToken[first-phone]', [$remindedOnBoth]], [$newPhone, 'ExponentPushToken[new-phone]', [$remindedOnBoth, $remindedOnNew]]] as [$phone, $device, $reminders]) {
+        withViewerToken($phone['token'])->putJson('/api/v1/push-tokens', ['token' => $device, 'platform' => 'ios'])->assertNoContent();
+        foreach ($reminders as $series) {
+            withViewerToken($phone['token'])->putJson("/api/v1/series/{$series->id}/reminder")->assertJsonPath('reminded', true);
+        }
+    }
+
+    $token = signInWithApple($newPhone['token'], '001234.abcdef')->assertOk()->json('token');
+
+    expect(array_column(withViewerToken($token)->getJson('/api/v1/discover')->json('sections.*.series.*'), 'reminded'))->toBe([true, true]);
+    goLiveInTheCms($remindedOnBoth);
+    expect(pushedTokens())->toBe(['ExponentPushToken[first-phone]', 'ExponentPushToken[new-phone]']);
+    goLiveInTheCms($remindedOnNew);
+    expect(pushedTokens())->toBe(['ExponentPushToken[first-phone]', 'ExponentPushToken[first-phone]', 'ExponentPushToken[new-phone]', 'ExponentPushToken[new-phone]']);
+});
+
 it('brings the linked Viewer’s Plus to the new phone', function () {
     $locked = seriesForMerging(8)->episodes()->where('number', 8)->firstOrFail();
     $firstPhone = newInstall();

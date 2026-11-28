@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace App\Domain\Catalogue;
 
+use App\Jobs\SendGoLiveReminders;
 use App\Models\Series;
 
 /**
- * Creates or updates a Series from the CMS.
+ * Creates or updates a Series, from the CMS and the seeders.
  *
  * Every character in every Series must be 18 or older, so a Series can only
  * be Live once Staff have confirmed it. The confirmation is remembered (with
  * its time) until Staff untick it.
+ *
+ * When a Coming soon Series goes Live, everyone with a Reminder on it gets a
+ * push (`SendGoLiveReminders`). Saving a Series that is already Live sends
+ * nothing.
  */
 final class SaveSeries
 {
@@ -34,7 +39,14 @@ final class SaveSeries
             throw new AdultCharactersNotConfirmed;
         }
 
+        // A new Series has no Reminders yet, so only an existing one going Live notifies anyone.
+        $goesLive = $series->exists && $series->isLive() && $series->isDirty('status');
+
         $series->save();
+
+        if ($goesLive) {
+            SendGoLiveReminders::dispatch($series)->afterCommit();
+        }
 
         return $series;
     }

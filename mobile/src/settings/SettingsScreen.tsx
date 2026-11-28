@@ -10,6 +10,7 @@ import { useSession } from '@/session/SessionProvider';
 import { colors } from '@/theme';
 
 import { DefaultCutRow } from './DefaultCutRow';
+import { NotificationsRow } from './NotificationsRow';
 import { RestoreRow } from './RestoreRow';
 import { Row, settingsStyles } from './Row';
 
@@ -32,12 +33,7 @@ export function SettingsScreen() {
 
       <Section title="Watching">
         <DefaultCutRow />
-        <Row
-          label="Notifications"
-          hint="Turn them on or off in your phone’s settings."
-          external
-          onPress={() => Linking.openSettings()}
-        />
+        <NotificationsRow />
       </Section>
 
       <AccountSection />

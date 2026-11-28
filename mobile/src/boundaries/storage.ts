@@ -1,7 +1,12 @@
 import * as SecureStore from 'expo-secure-store';
 
 /** Every value the app keeps on the device. Add a key here before using it. */
-export type StorageKey = 'install_id' | 'viewer_token' | 'swipe_hint_seen' | 'deferred_link_checked';
+export type StorageKey =
+  | 'install_id'
+  | 'viewer_token'
+  | 'swipe_hint_seen'
+  | 'deferred_link_checked'
+  | 'notification_primer_shown';
 
 /** Small values that must survive relaunches. */
 export type Storage = {

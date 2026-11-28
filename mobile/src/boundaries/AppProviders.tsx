@@ -5,6 +5,7 @@ import { createApiClient, type ApiClient } from '@/api/client';
 
 import { noAppleSignIn, type AppleSignIn } from './apple-sign-in';
 import { expoAppleSignIn } from './expo-apple-sign-in';
+import { createExpoNotificationsPush } from './expo-notifications-push';
 import { createExpoVideoPlayer } from './expo-video-player';
 import { noDeferredLinks, type Links } from './links';
 import { metaDeferredLinks } from './meta-deferred-links';
@@ -56,6 +57,14 @@ function defaultPurchases(): Purchases {
   return appPurchases;
 }
 
+let appPush: Push | null = null;
+
+/** expo-notifications, set up the first time it's needed. */
+function defaultPush(): Push {
+  appPush ??= createExpoNotificationsPush();
+  return appPush;
+}
+
 /** Meta's deferred app link when the build has a Facebook App ID, else none. */
 function defaultLinks(): Links {
   return process.env.EXPO_PUBLIC_FACEBOOK_APP_ID ? metaDeferredLinks : noDeferredLinks;
@@ -63,7 +72,7 @@ function defaultLinks(): Links {
 
 /**
  * Provides every boundary to the app: the real adapter unless `overrides`
- * supplies one. Push has no real adapter yet.
+ * supplies one.
  */
 export function AppProviders({ overrides = {}, children }: { overrides?: Partial<Boundaries>; children: ReactNode }) {
   const boundaries = useMemo(
@@ -76,6 +85,7 @@ export function AppProviders({ overrides = {}, children }: { overrides?: Partial
       links: overrides.links ?? defaultLinks(),
       // Sign in with Apple exists on iOS only.
       appleSignIn: overrides.appleSignIn ?? (Platform.OS === 'ios' ? expoAppleSignIn : noAppleSignIn),
+      push: overrides.push ?? defaultPush(),
     }),
     [overrides],
   );

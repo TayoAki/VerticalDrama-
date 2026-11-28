@@ -108,6 +108,19 @@ it('forgets the Viewer’s progress, My List and Continue watching', function ()
     $this->assertDatabaseMissing('viewers', ['id' => $phone['id'], 'deleted_at' => null]);
 });
 
+it('stops pushing to the deleted Viewer’s phone, and forgets their Reminders', function () {
+    $comingSoon = Series::factory()->comingSoon()->create();
+    $phone = installForDeleting();
+    withViewerToken($phone['token'])->putJson('/api/v1/push-tokens', ['token' => 'ExponentPushToken[deleted-phone]', 'platform' => 'ios'])->assertNoContent();
+    withViewerToken($phone['token'])->putJson("/api/v1/series/{$comingSoon->id}/reminder")->assertJsonPath('reminded', true);
+
+    withViewerToken($phone['token'])->deleteJson('/api/v1/me')->assertNoContent();
+    goLiveInTheCms($comingSoon);
+
+    expect(expoPush()->sent())->toBe([]);
+    $this->assertDatabaseMissing('reminders', ['viewer_id' => $phone['id']]);
+});
+
 it('requires a Viewer token', function () {
     withViewerToken(null)->deleteJson('/api/v1/me')->assertUnauthorized();
 });

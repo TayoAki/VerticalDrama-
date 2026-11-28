@@ -8,6 +8,7 @@ import { createFakeAppleSignIn } from './fake-apple-sign-in';
 import { createFakeLinks } from './fake-links';
 import { createFakePlayer } from './fake-player';
 import { createFakePurchases } from './fake-purchases';
+import { createFakePush } from './fake-push';
 import { createFakeApi } from './fakes';
 
 type RenderAppOptions = Partial<Boundaries> & {
@@ -28,6 +29,7 @@ export async function renderApp({ initialUrl = '/', ...overrides }: RenderAppOpt
     purchases: createFakePurchases(),
     links: createFakeLinks(),
     appleSignIn: createFakeAppleSignIn(),
+    push: createFakePush(),
     ...overrides,
   };
 

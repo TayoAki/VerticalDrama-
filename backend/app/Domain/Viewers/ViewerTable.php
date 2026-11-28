@@ -34,6 +34,10 @@ final readonly class ViewerTable
             new self('likes', uniqueBy: 'episode_id', laterWins: null, forgottenOnDelete: true),
             new self('saved_series', uniqueBy: 'series_id', laterWins: null, forgottenOnDelete: true),
             new self('hidden_series', uniqueBy: 'series_id', laterWins: 'hidden_at', forgottenOnDelete: true),
+            new self('reminders', uniqueBy: 'series_id', laterWins: null, forgottenOnDelete: true),
+            // A token is one device, unique on its own, so the merged Viewer's devices just move.
+            // Deleting forgets them, or the phone would keep getting the deleted Viewer's pushes.
+            new self('push_tokens', uniqueBy: null, laterWins: null, forgottenOnDelete: true),
             // Staff still need a report after its reporter has gone.
             new self('reports', uniqueBy: null, laterWins: null, forgottenOnDelete: false),
         ];

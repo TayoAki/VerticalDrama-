@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Carbon\CarbonImmutable;
+use Database\Factories\PlusEventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -28,6 +30,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['event_id', 'type', 'viewer_id', 'product_id', 'price_in_usd', 'paywall_series_id', 'environment', 'occurred_at', 'payload'])]
 class PlusEvent extends Model
 {
+    /** @use HasFactory<PlusEventFactory> */
+    use HasFactory;
+
     protected function casts(): array
     {
         return [

@@ -149,7 +149,7 @@ RevenueCat is the source of truth for Plus (ADR 0003). The app user ID is the Vi
 
 How the backend reads the webhook (`RecordPlusEvent`):
 
-- An event is handled once, by its `id`: retries reuse it. Every event except `TEST` is logged to `plus_events`, with its type, product, USD `price` (negative for a refund), `environment` and the `paywall_series` attribute as `paywall_series_id`. The Partner revenue report (ticket 11) should leave `SANDBOX` rows out.
+- An event is handled once, by its `id`: retries reuse it. Every event except `TEST` is logged to `plus_events`, with its type, product, USD `price` (negative for a refund), `environment` and the `paywall_series` attribute as `paywall_series_id`. The CMS's **Partner revenue** page sums the `PRODUCTION` rows by `paywall_series_id` and the Series' Partner, for whole UTC days by `occurred_at` (RevenueCat's `event_timestamp_ms`). Its revenue is RevenueCat's gross USD `price`, before store fees and taxes, so it won't match the store payouts or RevenueCat's proceeds charts.
 - Events for a product attached to `plus` set the Viewer's `plus_expires_at` from `expiration_at_ms`. `INITIAL_PURCHASE`, `RENEWAL`, `UNCANCELLATION`, `PRODUCT_CHANGE` and `SUBSCRIPTION_EXTENDED` mean it renews. `CANCELLATION` (a refund too, whose expiry RevenueCat moves to the refund) and `EXPIRATION` mean it doesn't. `BILLING_ISSUE` keeps Plus until `grace_period_expiration_at_ms`, if the store gives a grace period, and marks it as not renewing. Other types are only logged.
 - The Viewer is every Viewer among `app_user_id`, `aliases` and `original_app_user_id`, so a purchase made while RevenueCat knew the customer by an anonymous id (`$RCAnonymousID:…`) still finds its Viewer.
 - An event generated before the state a Viewer already mirrors (a later event, or a REST refresh) is logged and ignored, so a late retry can't undo a newer change.
@@ -358,6 +358,11 @@ Plus (05):
 - [ ] Restore purchases on a second device brings Plus back, and Settings → Subscription shows the renewal date.
 - [ ] Closing the paywall goes back to episode 7, paused at its Cliffhanger, with no other offer.
 - [ ] The same on Android, from the internal track, with a licence-testing account.
+
+Partners (11):
+
+- [ ] Admin → Partners: add a Partner with a revenue share, then pick it on a Series' form. Partners then shows it makes 1 Series.
+- [ ] Admin → Partner revenue leaves the sandbox purchases above out. After the first real purchase, it shows one subscription started for the Series whose paywall sold it, and both CSV downloads open in a spreadsheet.
 
 Links and Meta (08):
 

@@ -7,6 +7,7 @@ import { usePlayer } from '@/boundaries/AppProviders';
 import { LoadFailed } from '@/components/LoadStates';
 import { colors } from '@/theme';
 
+import { CutToggle } from './CutToggle';
 import type { EpisodePlayback } from './useEpisodePlayback';
 
 /**
@@ -54,6 +55,11 @@ export function FeedPage({
           >
             {paused ? <Ionicons name="play" size={72} color={colors.text} style={styles.shadow} /> : null}
           </Pressable>
+          <CutToggle
+            cut={playback.playback.cut}
+            available={playback.playback.available_cuts}
+            onSwitch={playback.switchCut}
+          />
         </>
       ) : null}
       {state === 'loading' ? (
@@ -101,23 +107,43 @@ function EpisodeInfo({ item }: { item: FeedItem }) {
 }
 
 /**
- * The right rail: like, save, the episode list and share. Tickets 04 and 07
- * make them work; until then they show, disabled.
+ * The right rail: like, save, the episode list and share. "N eps" opens the
+ * episodes sheet; ticket 07 makes the others work, and until then they show, disabled.
  */
 function ActionRail({ item }: { item: FeedItem }) {
+  const router = useRouter();
+
   return (
     <View style={styles.rail}>
       <RailButton icon="heart" label={`Like, ${item.like_count} likes`} caption={String(item.like_count)} />
       <RailButton icon="bookmark" label="Save to My List" caption="Save" />
-      <RailButton icon="albums" label={`${item.episode_count} episodes`} caption={`${item.episode_count} eps`} />
+      <RailButton
+        icon="albums"
+        label={`${item.episode_count} episodes`}
+        caption={`${item.episode_count} eps`}
+        onPress={() =>
+          router.push({ pathname: '/episodes', params: { slug: item.series.slug, current: String(item.episode.id) } })
+        }
+      />
       <RailButton icon="arrow-redo" label="Share" caption="Share" />
     </View>
   );
 }
 
-function RailButton({ icon, label, caption }: { icon: keyof typeof Ionicons.glyphMap; label: string; caption: string }) {
+function RailButton({
+  icon,
+  label,
+  caption,
+  onPress,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  caption: string;
+  /** Without it the button shows, disabled. */
+  onPress?: () => void;
+}) {
   return (
-    <Pressable role="button" accessibilityLabel={label} disabled style={styles.railButton}>
+    <Pressable role="button" accessibilityLabel={label} disabled={!onPress} onPress={onPress} style={styles.railButton}>
       <Ionicons name={icon} size={32} color={colors.text} style={styles.shadow} />
       <Text style={styles.railCaption}>{caption}</Text>
     </Pressable>

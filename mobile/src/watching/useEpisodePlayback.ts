@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiError } from '@/api/client';
-import type { FeedItem, Playback } from '@/api/types';
+import type { CutKind, FeedItem, Playback } from '@/api/types';
 import { usePlayer } from '@/boundaries/AppProviders';
 import { useViewerApi } from '@/session/SessionProvider';
 
@@ -11,7 +11,12 @@ const PROGRESS_INTERVAL_SECONDS = 5;
 /** The active feed item's playback, as the page shows it. */
 export type EpisodePlayback =
   | { state: 'loading' }
-  | { state: 'ready'; playback: Playback }
+  | {
+      state: 'ready';
+      playback: Playback;
+      /** Plays the other Cut from the same moment, and saves it as the Viewer's preferred Cut. */
+      switchCut: (cut: CutKind) => void;
+    }
   | { state: 'locked' }
   | { state: 'unavailable' }
   | { state: 'failed'; retry: () => void };
@@ -39,6 +44,10 @@ function settle(error: unknown): Settled {
  *
  * Progress is saved every 5 seconds of playback, on pause, on leaving the
  * item and, as completed, at its end, when `onEnd` is called too.
+ *
+ * `switchCut` (on the ready state) loads the other Cut at the player's
+ * position and saves it with PATCH /me. Later Episodes, and the prefetch,
+ * ask for that Cut by name until the save has gone through.
  */
 export function useEpisodePlayback({
   item,
@@ -62,6 +71,10 @@ export function useEpisodePlayback({
   const [attempt, setAttempt] = useState(0);
   const [settled, setSettled] = useState<{ visit: number; attempt: number; result: Settled } | null>(null);
   const retry = useCallback(() => setAttempt((count) => count + 1), []);
+  const [switching, setSwitching] = useState<{ cut: CutKind; visit: number; attempt: number } | null>(null);
+  const switchCut = useCallback((cut: CutKind) => setSwitching({ cut, visit, attempt }), [visit, attempt]);
+  // The Cut the Viewer just switched to, asked for by name until PATCH /me has saved it.
+  const chosenCut = useRef<CutKind | undefined>(undefined);
 
   const episodeId = item?.episode.id;
   const access = item?.episode.access;
@@ -71,13 +84,35 @@ export function useEpisodePlayback({
     latestOnEnd.current = onEnd;
   });
 
+  const fetchPlayback = useCallback(
+    (id: number) => {
+      const cut = chosenCut.current;
+      return cut ? api.startPlayback(id, { cut }) : api.startPlayback(id);
+    },
+    [api],
+  );
+
+  const prefetch = useCallback(
+    (id: number) => {
+      const pending = fetchPlayback(id);
+      // A failed prefetch is dropped, so reaching that item asks again.
+      pending.catch(() => {
+        if (prefetched.current.get(id) === pending) {
+          prefetched.current.delete(id);
+        }
+      });
+      prefetched.current.set(id, pending);
+    },
+    [fetchPlayback],
+  );
+
   // Fetch the active Episode's playback and load it into the player.
   useEffect(() => {
     if (episodeId === undefined || access !== 'granted') {
       return;
     }
     let cancelled = false;
-    const pending = prefetched.current.get(episodeId) ?? api.startPlayback(episodeId);
+    const pending = prefetched.current.get(episodeId) ?? fetchPlayback(episodeId);
     prefetched.current.delete(episodeId);
     pending.then(
       (playback) => {
@@ -96,24 +131,65 @@ export function useEpisodePlayback({
     return () => {
       cancelled = true;
     };
-  }, [api, player, episodeId, access, visit, attempt]);
+  }, [fetchPlayback, player, episodeId, access, visit, attempt]);
 
   // Fetch the next Episode's playback ahead, so swiping to it starts at once.
   useEffect(() => {
-    if (nextId === undefined || prefetched.current.has(nextId)) {
+    if (nextId !== undefined && !prefetched.current.has(nextId)) {
+      prefetch(nextId);
+    }
+  }, [prefetch, nextId]);
+
+  // Switch the loaded Episode to the other Cut at the same moment (flow 3) and
+  // save the choice on the Viewer. If that Cut can't load, the current one plays on.
+  useEffect(() => {
+    if (!switching || switching.visit !== visit || switching.attempt !== attempt || episodeId === undefined) {
       return;
     }
-    const pending = api.startPlayback(nextId);
-    // A failed prefetch is dropped, so reaching that item asks again.
-    pending.catch(() => prefetched.current.delete(nextId));
-    prefetched.current.set(nextId, pending);
-  }, [api, nextId]);
+    let cancelled = false;
+    const { cut } = switching;
+    api.startPlayback(episodeId, { cut }).then(
+      (playback) => {
+        if (cancelled) {
+          return;
+        }
+        chosenCut.current = cut;
+        player.load({ url: playback.url, startAtSeconds: player.getPosition() });
+        setSettled({ visit, attempt, result: { state: 'ready', playback } });
+        setSwitching(null);
+        // What was fetched ahead is in the old Cut.
+        prefetched.current.clear();
+        if (nextId !== undefined) {
+          prefetch(nextId);
+        }
+        api.updateMe({ preferred_cut: cut }).then(
+          // From now on the API plays the Viewer's preferred Cut by itself.
+          () => {
+            if (chosenCut.current === cut) {
+              chosenCut.current = undefined;
+            }
+          },
+          () => {},
+        );
+      },
+      () => {
+        if (!cancelled) {
+          setSwitching(null);
+        }
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [api, player, prefetch, episodeId, nextId, visit, attempt, switching]);
 
   let current: EpisodePlayback = { state: 'loading' };
   if (access === 'locked' || access === 'unavailable') {
     current = { state: access };
   } else if (settled && settled.visit === visit && settled.attempt === attempt) {
-    current = settled.result.state === 'failed' ? { state: 'failed', retry } : settled.result;
+    const { result } = settled;
+    current =
+      result.state === 'failed' ? { state: 'failed', retry } : result.state === 'ready' ? { ...result, switchCut } : result;
   }
   const ready = current.state === 'ready' ? current.playback : null;
 

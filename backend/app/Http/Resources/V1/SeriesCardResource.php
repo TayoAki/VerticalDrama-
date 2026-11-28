@@ -11,8 +11,7 @@ use LogicException;
 
 /**
  * The contract's `SeriesCard` shape. Load the Series with
- * `withCount('droppedEpisodes')` (Episodes before their Drop don't count)
- * and `withExists(Series::cardStateOf($viewer))` (`saved` and `reminded`).
+ * `Series::query()->asCardsFor($viewer)`.
  *
  * @mixin Series
  */
@@ -35,8 +34,8 @@ class SeriesCardResource extends JsonResource
             'poster_url' => $this->posterUrl(),
             'episode_count' => $this->dropped_episodes_count,
             'free_episode_count' => $this->free_episode_count,
-            'saved' => $this->saved ?? throw new LogicException('Load the Series withExists(Series::cardStateOf($viewer)).'),
-            'reminded' => $this->reminded ?? throw new LogicException('Load the Series withExists(Series::cardStateOf($viewer)).'),
+            'saved' => $this->saved ?? throw new LogicException('Load the Series with Series::query()->asCardsFor($viewer).'),
+            'reminded' => $this->reminded ?? throw new LogicException('Load the Series with Series::query()->asCardsFor($viewer).'),
         ];
     }
 }

@@ -40,16 +40,16 @@ final class Feed
     {
         $from = $fromEpisodeId === null ? null : Episode::query()->dropped()->find($fromEpisodeId);
 
-        $series = $from?->series ?? $this->lastWatchedLiveSeries($viewer) ?? Series::query()
+        $seriesId = $from?->series_id ?? $this->lastWatchedLiveSeriesId($viewer) ?? Series::query()
             ->where('status', SeriesStatus::Live)
             ->orderBy('sort_order')
             ->orderBy('id')
-            ->first();
+            ->value('id');
+        $series = $seriesId === null ? null : Series::query()->asCardsFor($viewer)->find($seriesId);
         if ($series === null) {
             return new Collection;
         }
 
-        $series->loadCount('droppedEpisodes')->loadExists(Series::cardStateOf($viewer));
         $episodes = $series->droppedEpisodes()
             ->with(['cuts', 'watchProgress' => fn ($query) => $query->whereBelongsTo($viewer)])
             ->withCount('likes')
@@ -64,7 +64,7 @@ final class Feed
         return $episodes->slice($start, self::LENGTH)->values();
     }
 
-    private function lastWatchedLiveSeries(Viewer $viewer): ?Series
+    private function lastWatchedLiveSeriesId(Viewer $viewer): ?int
     {
         return WatchProgress::query()
             ->whereBelongsTo($viewer)
@@ -73,6 +73,6 @@ final class Feed
             ->latest('id')
             ->first()
             ?->episode
-            ->series;
+            ->series_id;
     }
 }

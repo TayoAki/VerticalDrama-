@@ -23,8 +23,7 @@ final class Discover
     {
         /** @var Collection<int, Series> $series */
         $series = Series::query()
-            ->withCount('droppedEpisodes')
-            ->withExists(Series::cardStateOf($viewer))
+            ->asCardsFor($viewer)
             ->orderByRaw('case when status = ? then 0 else 1 end', [SeriesStatus::Live->value])
             ->orderBy('sort_order')
             ->orderBy('id')

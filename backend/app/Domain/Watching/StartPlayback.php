@@ -18,9 +18,6 @@ use App\Models\Viewer;
  */
 final readonly class StartPlayback
 {
-    /** How long a signed playlist URL works (spec: 6 hours). */
-    public const int URL_LIFETIME_HOURS = 6;
-
     public function __construct(private BunnyStream $bunny) {}
 
     /**
@@ -35,8 +32,7 @@ final readonly class StartPlayback
 
         // Granted means at least one Cut is ready.
         $playing = $access->cutToPlay($cut ?? $viewer->preferred_cut);
-        // Whole seconds, so `expires_at` is exactly the expiry the URL is signed with.
-        $expiresAt = now()->toImmutable()->startOfSecond()->addHours(self::URL_LIFETIME_HOURS);
+        $expiresAt = SignedUrlExpiry::fromNow();
 
         return new Playback(
             url: $this->bunny->signedPlaylistUrl($playing->bunny_video_id, $expiresAt),

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Domain\Catalogue\ShowSeries;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\EpisodeSummaryResource;
 use App\Http\Resources\V1\SeriesDetailResource;
@@ -14,13 +15,9 @@ use Illuminate\Http\JsonResponse;
 
 final class SeriesController extends Controller
 {
-    public function show(Series $series, #[CurrentUser('sanctum')] Viewer $viewer): JsonResponse
+    public function show(Series $series, #[CurrentUser('sanctum')] Viewer $viewer, ShowSeries $showSeries): JsonResponse
     {
-        $series->load([
-            'partner',
-            'droppedEpisodes.cuts',
-            'droppedEpisodes.watchProgress' => fn ($query) => $query->whereBelongsTo($viewer),
-        ])->loadCount('droppedEpisodes')->loadExists(Series::cardStateOf($viewer));
+        $series = $showSeries($series, $viewer);
 
         return response()->json([
             'series' => SeriesDetailResource::make($series),

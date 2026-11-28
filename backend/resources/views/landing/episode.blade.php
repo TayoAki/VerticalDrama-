@@ -3,17 +3,14 @@
      * The web landing page for one Episode link (flow 14).
      *
      * @var \App\Domain\Watching\LandingPage $page
-     * @var \App\Models\Episode $episode
-     * @var \App\Models\Series $series
-     * @var \App\Domain\Links\Device $device
-     * @var string $link
-     * @var string $continueUrl
-     * @var string|null $appStoreId
-     * @var string|null $pixelId
      */
+    $episode = $page->episode;
+    $series = $page->series();
+    $link = $page->link;
+    $pixelId = $page->pixelId;
     $title = "{$series->title} · EP {$episode->number}: {$episode->title}";
     $posterUrl = $series->posterUrl();
-    $onDesktop = $device === \App\Domain\Links\Device::Desktop;
+    $onDesktop = $page->onDesktop();
     // On a phone, a playing Episode shows the card at its Cliffhanger; otherwise it shows straight away.
     $cardShown = ! $page->plays() || $onDesktop;
 @endphp
@@ -37,9 +34,9 @@
     @endif
     <meta name="twitter:card" content="summary_large_image">
 
-    @if ($appStoreId)
+    @if ($page->appStoreId)
         {{-- Safari's Smart App Banner: "Open" passes the Episode link to the installed app. --}}
-        <meta name="apple-itunes-app" content="app-id={{ $appStoreId }}, app-argument={{ $link }}">
+        <meta name="apple-itunes-app" content="app-id={{ $page->appStoreId }}, app-argument={{ $link }}">
     @endif
 
     @vite(['resources/css/landing.css', 'resources/js/landing.js'])
@@ -103,7 +100,7 @@
                 <x-qr-code :url="$link" />
                 <p class="card__hint">Scan with your phone’s camera to keep watching.</p>
             @else
-                <a class="card__cta" href="{{ $continueUrl }}" data-cta>Watch in the app</a>
+                <a class="card__cta" href="{{ $page->continueUrl }}" data-cta>Watch in the app</a>
             @endif
         </aside>
 

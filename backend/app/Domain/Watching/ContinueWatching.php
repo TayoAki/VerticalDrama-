@@ -30,8 +30,7 @@ final class ContinueWatching
         $started = Series::query()
             ->where('status', SeriesStatus::Live)
             ->whereHas('droppedEpisodes.watchProgress', fn ($query) => $query->whereBelongsTo($viewer))
-            ->withCount('droppedEpisodes')
-            ->withExists(Series::cardStateOf($viewer))
+            ->asCardsFor($viewer)
             ->with([
                 'droppedEpisodes.cuts',
                 'droppedEpisodes.watchProgress' => fn ($query) => $query->whereBelongsTo($viewer),

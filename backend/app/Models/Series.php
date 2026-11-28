@@ -10,6 +10,7 @@ use Carbon\CarbonImmutable;
 use Closure;
 use Database\Factories\SeriesFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -107,14 +108,17 @@ class Series extends Model
     }
 
     /**
-     * For `withExists()` or `loadExists()`: everything a SeriesCard shows about
-     * the Viewer (`saved` and `reminded`). Load it wherever cards are returned.
+     * Loads what a SeriesCard shows, as the Viewer sees it: the count of
+     * dropped Episodes (`dropped_episodes_count`; Episodes before their Drop
+     * don't count), and whether the Series is `saved` to the Viewer's My List
+     * and `reminded`. Every query that returns cards uses it.
      *
-     * @return array<string, Closure(Builder<SavedSeries>|Builder<Reminder>): mixed>
+     * @param  Builder<self>  $query
      */
-    public static function cardStateOf(Viewer $viewer): array
+    #[Scope]
+    protected function asCardsFor(Builder $query, Viewer $viewer): void
     {
-        return [...self::savedBy($viewer), ...self::remindedBy($viewer)];
+        $query->withCount('droppedEpisodes')->withExists([...self::savedBy($viewer), ...self::remindedBy($viewer)]);
     }
 
     /**

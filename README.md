@@ -7,8 +7,9 @@ Headcanon is a vertical short-drama app for fan fiction: new stories with charac
 | Path | What it is |
 | --- | --- |
 | `backend/` | Laravel 13 (PHP 8.3): the mobile API under `/api/v1`, the Filament admin CMS at `/admin` and, later, the web landing pages. Deployed on Laravel Cloud with `backend/` as the app's root directory. |
-| `mobile/` | Expo SDK 58 / React Native app in TypeScript, using Expo Router. |
+| `mobile/` | Expo SDK 58 / React Native app in TypeScript, using Expo Router. Built and submitted with EAS (`mobile/eas.json`). |
 | `.github/workflows/ci.yml` | CI: backend checks when `backend/` changes, mobile checks when `mobile/` changes. |
+| `scripts/setup-wizard.sh`, `docs/deploy.md` | The go-live setup wizard and the deploy runbook it follows. |
 | `GLOSSARY.md`, `CODING_STANDARDS.md`, `docs/adr/` | Domain language, how code is written and tested, and decisions not to reverse casually. |
 | `docs/flows.md` | The 23 user flows, with Mobbin references for each screen. |
 | `.scratch/headcanon/` | The v1 spec (`spec.md`, including the API contract) and one ticket per file in `issues/`. |
@@ -51,7 +52,7 @@ cp .env.example .env   # EXPO_PUBLIC_API_URL must reach the backend
 npx expo start
 ```
 
-On a physical phone, set `EXPO_PUBLIC_API_URL` to your computer's LAN address (for example `http://192.168.1.20:8000`) and start the backend with `php artisan serve --host=0.0.0.0`. Every variable is described in `mobile/.env.example`.
+On a physical phone, set `EXPO_PUBLIC_API_URL` to your computer's LAN address (for example `http://192.168.1.20:8000`) and start the backend with `php artisan serve --host=0.0.0.0`. Every variable is described in `mobile/.env.example`. Once the setup wizard has filled `mobile/.env` with production values, put local overrides such as `EXPO_PUBLIC_API_URL` in `mobile/.env.local` instead: Expo reads it over `.env`.
 
 Checks (they also run in CI):
 
@@ -60,6 +61,16 @@ npm run typecheck
 npm run lint
 npm test
 ```
+
+## Deploying
+
+The backend runs on Laravel Cloud, with `backend/` as the app's root directory. The app is built and submitted with EAS. To go live, run the setup wizard from the repository root:
+
+```sh
+scripts/setup-wizard.sh
+```
+
+It walks you through Laravel Cloud, Bunny Stream, RevenueCat, Apple, Google Play, Meta and Expo in order. It opens each dashboard, says what to click and copy, and saves what you paste: Laravel Cloud's variables to `backend/.env.laravel-cloud`, ready to paste, and the app's to `mobile/.env`, which it pushes to EAS. Both files are gitignored. Re-run it any time: it keeps your earlier answers. [`docs/deploy.md`](docs/deploy.md) is the runbook behind it: every setting and why, the EAS build and submit commands, and a smoke-test checklist.
 
 ## Before you change code
 

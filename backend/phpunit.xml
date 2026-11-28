@@ -18,6 +18,8 @@
         <env name="APP_ENV" value="testing"/>
         <!-- A fixed key for tests only, so the suite runs without a .env file. -->
         <env name="APP_KEY" value="base64:dGVzdGluZy1rZXktZm9yLWhlYWRjYW5vbi10ZXN0cyE="/>
+        <!-- A fixed origin, so URLs built from APP_URL are the same with or without a .env file. -->
+        <env name="APP_URL" value="http://localhost"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>

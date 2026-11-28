@@ -28,6 +28,15 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Bunny Stream holds every Cut's video (ADR 0002). See backend/.env.example.
+    'bunny_stream' => [
+        'library_id' => env('BUNNY_STREAM_LIBRARY_ID'),
+        'api_key' => env('BUNNY_STREAM_API_KEY'),
+        'readonly_api_key' => env('BUNNY_STREAM_READONLY_API_KEY'),
+        'cdn_host' => env('BUNNY_STREAM_CDN_HOST'),
+        'token_key' => env('BUNNY_STREAM_TOKEN_KEY'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

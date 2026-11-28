@@ -1,5 +1,3 @@
-import { PlaceholderScreen } from '@/components/PlaceholderScreen';
+import { DiscoverScreen } from '@/catalogue/DiscoverScreen';
 
-export default function DiscoverScreen() {
-  return <PlaceholderScreen title="Discover" body="Every World, filed by Trope, will be listed here." />;
-}
+export default DiscoverScreen;

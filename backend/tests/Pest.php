@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Integrations\Bunny\BunnyStream;
+use App\Integrations\Bunny\FakeBunnyStream;
 use App\Models\Viewer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -21,4 +23,12 @@ function actingAsViewer(?Viewer $viewer = null): Viewer
     Sanctum::actingAs($viewer, guard: 'sanctum');
 
     return $viewer;
+}
+
+/**
+ * The fake Bunny Stream library every test runs against (bound in TestCase).
+ */
+function bunny(): FakeBunnyStream
+{
+    return app(BunnyStream::class);
 }

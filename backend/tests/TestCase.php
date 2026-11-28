@@ -4,9 +4,19 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use App\Integrations\Bunny\BunnyStream;
+use App\Integrations\Bunny\FakeBunnyStream;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Http;
 
 abstract class TestCase extends BaseTestCase
 {
-    //
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Vendors are boundaries: every test talks to fakes, and a real HTTP call fails the test.
+        Http::preventStrayRequests();
+        $this->app->instance(BunnyStream::class, new FakeBunnyStream);
+    }
 }

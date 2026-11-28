@@ -27,9 +27,13 @@ php artisan key:generate
 Edit `.env`: point the `DB_*` values at your Postgres database, and choose an `ADMIN_EMAIL` and `ADMIN_PASSWORD`. For a quick start without Postgres, set `DB_CONNECTION=sqlite`, delete the other `DB_*` lines (SQLite reads `DB_DATABASE` as a file path) and run `touch database/database.sqlite`. Then:
 
 ```sh
-php artisan migrate --seed   # the seeder creates the first Staff member from ADMIN_*
+php artisan migrate --seed   # the first Staff member from ADMIN_*, and the playbook's Series
+php artisan storage:link     # serves uploaded posters from /storage
 php artisan serve            # http://localhost:8000
+php artisan queue:work       # in another terminal: streams Cut uploads to Bunny
 ```
+
+The seeded Series (Miss Malfoid and five Coming soon Series) can be seeded again on their own with `php artisan db:seed --class=CatalogueSeeder`; it updates them rather than adding copies. Their Cuts use placeholder Bunny video IDs, so paste real ones in the admin before playing them.
 
 Staff sign in at http://localhost:8000/admin. The API lives under http://localhost:8000/api/v1. Every environment variable is listed, with where its value comes from, in `backend/.env.example`.
 

@@ -2,15 +2,22 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\V1\BunnyWebhookController;
+use App\Http\Controllers\Api\V1\DiscoverController;
 use App\Http\Controllers\Api\V1\MeController;
+use App\Http\Controllers\Api\V1\SeriesController;
 use App\Http\Controllers\Api\V1\ViewerController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     Route::post('viewers', [ViewerController::class, 'store']);
+    Route::post('webhooks/bunny', BunnyWebhookController::class);
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('me', [MeController::class, 'show']);
         Route::patch('me', [MeController::class, 'update']);
+
+        Route::get('discover', [DiscoverController::class, 'index']);
+        Route::get('series/{series:slug}', [SeriesController::class, 'show']);
     });
 });

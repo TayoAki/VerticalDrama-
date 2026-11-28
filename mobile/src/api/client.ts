@@ -1,7 +1,9 @@
 import type {
+  DiscoverResponse,
   MeResponse,
   RegisterViewerRequest,
   RegisterViewerResponse,
+  SeriesResponse,
   UpdateMeRequest,
 } from './types';
 
@@ -54,6 +56,11 @@ export function createApiClient({ baseUrl, fetch: send = fetch }: { baseUrl: str
 
     updateMe: (token: string, body: UpdateMeRequest) =>
       request<MeResponse>('PATCH', '/me', { token, body }),
+
+    getDiscover: (token: string) => request<DiscoverResponse>('GET', '/discover', { token }),
+
+    getSeries: (token: string, slug: string) =>
+      request<SeriesResponse>('GET', `/series/${encodeURIComponent(slug)}`, { token }),
   };
 }
 

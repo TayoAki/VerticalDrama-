@@ -14,4 +14,11 @@ return [
         'password' => env('ADMIN_PASSWORD'),
     ],
 
+    /*
+    | Where Cut files Staff upload wait until a queued job streams them to
+    | Bunny. The web app and the queue worker must both reach this disk, so on
+    | Laravel Cloud use an object storage bucket rather than `local`.
+    */
+    'cut_uploads_disk' => env('CUT_UPLOADS_DISK', 'local'),
+
 ];

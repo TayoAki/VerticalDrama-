@@ -6,6 +6,7 @@ import { Root } from '@/Root';
 
 import { createFakeLinks } from './fake-links';
 import { createFakePlayer } from './fake-player';
+import { createFakePurchases } from './fake-purchases';
 import { createFakeApi } from './fakes';
 
 type RenderAppOptions = Partial<Boundaries> & {
@@ -23,6 +24,7 @@ export async function renderApp({ initialUrl = '/', ...overrides }: RenderAppOpt
     api: createFakeApi(),
     storage: createMemoryStorage(),
     player: createFakePlayer(),
+    purchases: createFakePurchases(),
     links: createFakeLinks(),
     ...overrides,
   };

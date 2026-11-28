@@ -9,6 +9,7 @@ import type {
   Playback,
   PlaybackRequest,
   ProgressRequest,
+  RefreshPlusResponse,
   RegisterViewerRequest,
   RegisterViewerResponse,
   SeriesResponse,
@@ -64,6 +65,9 @@ export function createApiClient({ baseUrl, fetch: send = fetch }: { baseUrl: str
 
     updateMe: (token: string, body: UpdateMeRequest) =>
       request<MeResponse>('PATCH', '/me', { token, body }),
+
+    /** Has the backend pull the Viewer's Plus from RevenueCat, right after a purchase or restore. */
+    refreshPlus: (token: string) => request<RefreshPlusResponse>('POST', '/me/plus/refresh', { token }),
 
     getDiscover: (token: string) => request<DiscoverResponse>('GET', '/discover', { token }),
 

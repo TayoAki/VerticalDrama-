@@ -1,5 +1,7 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { DiscoverSection } from '@/api/types';
@@ -16,13 +18,20 @@ import { SeriesCardTile } from './SeriesCardTile';
  */
 export function DiscoverScreen() {
   const api = useViewerApi();
+  const router = useRouter();
   const discover = useLoad(useCallback(() => api.getDiscover(), [api]));
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
-      <Text role="heading" style={styles.heading}>
-        Discover
-      </Text>
+      <View style={styles.header}>
+        <Text role="heading" style={styles.heading}>
+          Discover
+        </Text>
+        {/* Settings' entry point until ticket 10 decides where it lives. */}
+        <Pressable role="button" accessibilityLabel="Settings" onPress={() => router.push('/settings')} hitSlop={12}>
+          <Ionicons name="settings-outline" size={24} color={colors.text} />
+        </Pressable>
+      </View>
       {discover.state === 'loading' ? <Loading /> : null}
       {discover.state === 'failed' ? (
         <LoadFailed
@@ -64,10 +73,15 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  heading: {
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 4,
+  },
+  heading: {
     color: colors.text,
     fontSize: 28,
     fontWeight: '800',

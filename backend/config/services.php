@@ -37,6 +37,15 @@ return [
         'token_key' => env('BUNNY_STREAM_TOKEN_KEY'),
     ],
 
+    // RevenueCat is the source of truth for Plus (ADR 0003). See backend/.env.example.
+    'revenuecat' => [
+        // The exact Authorization header value RevenueCat sends with each webhook.
+        'webhook_auth' => env('REVENUECAT_WEBHOOK_AUTH'),
+        // A secret API key for REST API v1 (GET /v1/subscribers/{app_user_id}).
+        'secret_api_key' => env('REVENUECAT_SECRET_API_KEY'),
+        'entitlement_id' => env('REVENUECAT_ENTITLEMENT_ID', 'plus'),
+    ],
+
     // Expo's push service sends Reminder and "Your ending dropped" pushes. See backend/.env.example.
     'expo' => [
         'access_token' => env('EXPO_ACCESS_TOKEN'),

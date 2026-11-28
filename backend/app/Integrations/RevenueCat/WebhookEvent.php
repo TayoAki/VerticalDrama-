@@ -22,6 +22,7 @@ final readonly class WebhookEvent
     public function __construct(
         /** Stays the same when RevenueCat delivers the event again. */
         public string $id,
+        /** As RevenueCat sent it, which may be a type Headcanon doesn't act on (`knownType()`). */
         public string $type,
         public array $appUserIds,
         public array $entitlementIds,
@@ -33,12 +34,17 @@ final readonly class WebhookEvent
         public ?float $priceInUsd,
         /** The `paywall_series` subscriber attribute: the id of the Series whose paywall sold Plus. */
         public ?string $paywallSeries,
-        /** PRODUCTION or SANDBOX. */
-        public ?string $environment,
+        public ?Environment $environment,
         public array $transferredFrom,
         public array $transferredTo,
         /** When RevenueCat generated the event, on RevenueCat's clock. */
         public CarbonImmutable $occurredAt,
         public array $payload,
     ) {}
+
+    /** The event's type, if it is one Headcanon acts on. */
+    public function knownType(): ?EventType
+    {
+        return EventType::tryFrom($this->type);
+    }
 }

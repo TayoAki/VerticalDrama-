@@ -103,6 +103,12 @@ class Episode extends Model
         return $viewer === null ? null : $this->watchProgress->firstWhere('viewer_id', $viewer->id);
     }
 
+    /** Whether Staff took the Episode down; nobody can see it until they put it back up. */
+    public function isTakenDown(): bool
+    {
+        return $this->taken_down_at !== null;
+    }
+
     /**
      * @return HasMany<Like, $this>
      */

@@ -4,17 +4,14 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Domain\Push\PruneDevices;
 use App\Integrations\Expo\ExpoPush;
-use App\Models\PushToken;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\Log;
 
 /**
  * Reads the receipts of pushes `NotifyViewers` sent, and forgets every device
- * Apple or Google reported unregistered (the app was uninstalled, or the
- * Viewer turned notifications off), so it gets no more pushes. The app
- * registers its token again on its next launch with permission.
+ * Apple or Google reported unregistered (`PruneDevices`).
  */
 final class CheckPushReceipts implements ShouldQueue
 {
@@ -29,16 +26,12 @@ final class CheckPushReceipts implements ShouldQueue
 
     public function handle(ExpoPush $expo): void
     {
-        $unregistered = [];
+        $answers = [];
         foreach ($expo->receipts(array_keys($this->tokensByReceipt)) as $receiptId => $receipt) {
-            if ($receipt->deviceNotRegistered()) {
-                $unregistered[] = $this->tokensByReceipt[$receiptId];
-            } elseif ($receipt->error !== null) {
-                Log::warning('A push was not delivered.', ['error' => $receipt->error]);
-            }
+            $answers[$this->tokensByReceipt[$receiptId]] = $receipt;
         }
 
-        PushToken::query()->whereIn('token', $unregistered)->delete();
+        PruneDevices::after($answers, 'A push was not delivered.');
     }
 
     /** Receipts stay on Expo for 24 hours, so a delayed retry can still read them. */

@@ -50,7 +50,7 @@ final readonly class RevenueCatWebhook
             gracePeriodExpiresAt: self::time($event['grace_period_expiration_at_ms'] ?? null),
             priceInUsd: is_int($event['price'] ?? null) || is_float($event['price'] ?? null) ? (float) $event['price'] : null,
             paywallSeries: self::attribute($event, 'paywall_series'),
-            environment: is_string($event['environment'] ?? null) ? $event['environment'] : null,
+            environment: is_string($event['environment'] ?? null) ? Environment::tryFrom($event['environment']) : null,
             transferredFrom: self::strings($event['transferred_from'] ?? []),
             transferredTo: self::strings($event['transferred_to'] ?? []),
             occurredAt: self::time($event['event_timestamp_ms']),

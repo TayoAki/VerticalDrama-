@@ -103,7 +103,7 @@ final class EpisodesRelationManager extends RelationManager
                     ->label('')
                     ->badge()
                     ->color('danger')
-                    ->state(fn (Episode $record) => $record->taken_down_at === null ? null : 'Taken down')
+                    ->state(fn (Episode $record) => $record->isTakenDown() ? 'Taken down' : null)
                     ->tooltip(fn (Episode $record) => $record->taken_down_at?->toDayDateTimeString()),
             ])
             ->headerActions([
@@ -123,7 +123,7 @@ final class EpisodesRelationManager extends RelationManager
                     ->label('Put back up')
                     ->icon(Heroicon::OutlinedArrowUturnUp)
                     ->color('warning')
-                    ->visible(fn (Episode $record) => $record->taken_down_at !== null)
+                    ->visible(fn (Episode $record) => $record->isTakenDown())
                     ->requiresConfirmation()
                     ->modalDescription('Viewers can see and play it again.')
                     ->action(function (Episode $record) {

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Domain\Engagement;
 
-use App\Domain\Access\AccessRuling;
 use App\Domain\Access\EpisodeAccess;
 use App\Domain\Access\EpisodeUnavailable;
 use App\Models\Episode;
@@ -27,10 +26,7 @@ final class LikeEpisode
      */
     public function __invoke(Viewer $viewer, Episode $episode, bool $liked): EpisodeLikes
     {
-        $episode->loadMissing(['series', 'cuts']);
-        if (EpisodeAccess::for($viewer, $episode)->ruling === AccessRuling::Unavailable) {
-            throw new EpisodeUnavailable;
-        }
+        EpisodeAccess::ensureVisible($viewer, $episode);
 
         if ($liked) {
             // Insert-or-ignore, so two likes sent at once can't collide on the unique pair.

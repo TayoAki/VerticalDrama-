@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Integrations\RevenueCat\Environment;
 use Carbon\CarbonImmutable;
 use Database\Factories\PlusEventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -23,7 +24,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $product_id
  * @property string|null $price_in_usd
  * @property int|null $paywall_series_id
- * @property string|null $environment
+ * @property Environment|null $environment
  * @property CarbonImmutable $occurred_at
  * @property array<string, mixed> $payload
  */
@@ -37,6 +38,7 @@ class PlusEvent extends Model
     {
         return [
             'price_in_usd' => 'decimal:4',
+            'environment' => Environment::class,
             'occurred_at' => 'immutable_datetime',
             'payload' => 'array',
         ];

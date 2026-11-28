@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Integrations\RevenueCat\Environment;
+use App\Integrations\RevenueCat\EventType;
 use App\Models\PlusEvent;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
@@ -24,10 +26,10 @@ final class PlusEventFactory extends Factory
     {
         return [
             'event_id' => (string) Str::uuid(),
-            'type' => 'INITIAL_PURCHASE',
+            'type' => EventType::InitialPurchase->value,
             'product_id' => 'headcanon_plus_weekly',
             'price_in_usd' => '8.99',
-            'environment' => 'PRODUCTION',
+            'environment' => Environment::Production,
             'occurred_at' => now(),
             'payload' => [],
         ];
@@ -36,6 +38,6 @@ final class PlusEventFactory extends Factory
     /** A purchase in Apple's or Google's sandbox (TestFlight, App Review), which earns nothing. */
     public function sandbox(): static
     {
-        return $this->state(['environment' => 'SANDBOX']);
+        return $this->state(['environment' => Environment::Sandbox]);
     }
 }

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Domain\Votes;
 
-use App\Domain\Access\AccessRuling;
 use App\Domain\Access\EpisodeAccess;
 use App\Domain\Access\EpisodeUnavailable;
 use App\Models\Episode;
@@ -24,10 +23,8 @@ final class ShowVote
      */
     public function __invoke(Viewer $viewer, Episode $episode): ?VoteResults
     {
-        $episode->loadMissing(['series', 'cuts', 'vote']);
-        if (EpisodeAccess::for($viewer, $episode)->ruling === AccessRuling::Unavailable) {
-            throw new EpisodeUnavailable;
-        }
+        EpisodeAccess::ensureVisible($viewer, $episode);
+        $episode->loadMissing('vote');
 
         return $episode->vote === null ? null : VoteResults::for($episode->vote, $viewer);
     }

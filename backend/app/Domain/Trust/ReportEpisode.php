@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Domain\Trust;
 
-use App\Domain\Access\AccessRuling;
 use App\Domain\Access\EpisodeAccess;
 use App\Domain\Access\EpisodeUnavailable;
 use App\Models\Episode;
@@ -23,10 +22,7 @@ final class ReportEpisode
      */
     public function __invoke(Viewer $viewer, Episode $episode, ReportReason $reason, ?string $details): Report
     {
-        $episode->loadMissing(['series', 'cuts']);
-        if (EpisodeAccess::for($viewer, $episode)->ruling === AccessRuling::Unavailable) {
-            throw new EpisodeUnavailable;
-        }
+        EpisodeAccess::ensureVisible($viewer, $episode);
 
         $report = new Report(['reason' => $reason, 'details' => $details]);
         $report->viewer()->associate($viewer);

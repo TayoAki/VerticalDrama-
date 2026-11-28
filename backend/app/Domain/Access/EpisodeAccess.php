@@ -48,7 +48,7 @@ final readonly class EpisodeAccess
 
         if ($episode->drops_at->isFuture()
             || ! $episode->series->isLive()
-            || $episode->taken_down_at !== null
+            || $episode->isTakenDown()
             || $readyCuts->isEmpty()) {
             return new self(AccessRuling::Unavailable, collect(), $episode);
         }
@@ -58,6 +58,24 @@ final readonly class EpisodeAccess
         }
 
         return new self(AccessRuling::Locked, collect(), $episode);
+    }
+
+    /**
+     * The ruling for an Episode a Viewer is asking about directly (to like,
+     * report or read its Vote), which they may do once they can see it:
+     * granted or locked. It loads the Episode's Series and Cuts itself.
+     *
+     * @throws EpisodeUnavailable when nobody can see the Episode now
+     */
+    public static function ensureVisible(?Viewer $viewer, Episode $episode): self
+    {
+        $episode->loadMissing(['series', 'cuts']);
+        $access = self::for($viewer, $episode);
+        if ($access->ruling === AccessRuling::Unavailable) {
+            throw new EpisodeUnavailable;
+        }
+
+        return $access;
     }
 
     public function isGranted(): bool

@@ -47,7 +47,7 @@ final class ReportsTable
                     ->color(fn (ReportStatus $state) => $state === ReportStatus::Open ? 'warning' : 'gray'),
                 TextColumn::make('episode_state')
                     ->label('Episode now')
-                    ->state(fn (Report $record) => $record->episode->taken_down_at === null ? 'Up' : 'Taken down')
+                    ->state(fn (Report $record) => $record->episode->isTakenDown() ? 'Taken down' : 'Up')
                     ->badge()
                     ->color(fn (string $state) => $state === 'Up' ? 'success' : 'danger'),
                 TextColumn::make('resolver.name')
@@ -69,7 +69,7 @@ final class ReportsTable
                     ->label('Take Episode down')
                     ->icon(Heroicon::OutlinedNoSymbol)
                     ->color('danger')
-                    ->visible(fn (Report $record) => $record->episode->taken_down_at === null)
+                    ->visible(fn (Report $record) => ! $record->episode->isTakenDown())
                     ->requiresConfirmation()
                     ->modalHeading(fn (Report $record) => "Take down {$record->episode->series->title} · EP {$record->episode->number}?")
                     ->modalDescription('Viewers can’t play, vote on or open it in the app or on the web until Staff put it back up from its Series. Every open report on it is resolved.')

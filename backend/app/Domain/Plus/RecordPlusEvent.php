@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Plus;
 
 use App\Domain\Viewers\MergeChain;
+use App\Integrations\RevenueCat\EventType;
 use App\Integrations\RevenueCat\PlusEntitlement;
 use App\Integrations\RevenueCat\RevenueCatUnavailable;
 use App\Integrations\RevenueCat\WebhookEvent;
@@ -60,13 +61,13 @@ final class RecordPlusEvent
      */
     public function __invoke(WebhookEvent $event): void
     {
-        // The dashboard's "Send test event": nothing happened to anyone.
-        if ($event->type === 'TEST') {
+        $type = $event->knownType();
+        if ($type === EventType::Test) {
             return;
         }
 
-        DB::transaction(function () use ($event) {
-            $viewers = $event->type === 'TRANSFER'
+        DB::transaction(function () use ($event, $type) {
+            $viewers = $type === EventType::Transfer
                 ? $this->viewers([...$event->transferredTo, ...$event->transferredFrom])
                 : $this->viewers($event->appUserIds);
 
@@ -84,13 +85,13 @@ final class RecordPlusEvent
                 return;
             }
 
-            if ($event->type === 'TRANSFER') {
+            if ($type === EventType::Transfer) {
                 $viewers->each(fn (Viewer $viewer) => ($this->refreshPlus)($viewer));
 
                 return;
             }
 
-            $plus = in_array($this->plusEntitlementId, $event->entitlementIds, true) ? self::plusAfter($event) : null;
+            $plus = $type !== null && in_array($this->plusEntitlementId, $event->entitlementIds, true) ? self::plusAfter($type, $event) : null;
             if ($plus === null) {
                 return;
             }
@@ -124,13 +125,13 @@ final class RecordPlusEvent
     }
 
     /** What the event says Plus is now, or null if it doesn't change it. */
-    private static function plusAfter(WebhookEvent $event): ?PlusEntitlement
+    private static function plusAfter(EventType $type, WebhookEvent $event): ?PlusEntitlement
     {
-        [$expiresAt, $willRenew] = match ($event->type) {
-            'INITIAL_PURCHASE', 'RENEWAL', 'UNCANCELLATION', 'PRODUCT_CHANGE', 'SUBSCRIPTION_EXTENDED' => [$event->expiresAt, true],
-            'CANCELLATION', 'EXPIRATION' => [$event->expiresAt, false],
-            'BILLING_ISSUE' => [$event->gracePeriodExpiresAt ?? $event->expiresAt, false],
-            default => [null, null],
+        [$expiresAt, $willRenew] = match ($type) {
+            EventType::InitialPurchase, EventType::Renewal, EventType::Uncancellation, EventType::ProductChange, EventType::SubscriptionExtended => [$event->expiresAt, true],
+            EventType::Cancellation, EventType::Expiration => [$event->expiresAt, false],
+            EventType::BillingIssue => [$event->gracePeriodExpiresAt ?? $event->expiresAt, false],
+            EventType::Test, EventType::Transfer => [null, null],
         };
 
         return $willRenew === null ? null : new PlusEntitlement($expiresAt, $event->productId, $willRenew, $event->occurredAt);

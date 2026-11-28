@@ -8,7 +8,6 @@ use App\Integrations\Expo\ExpoPush;
 use App\Integrations\Expo\PushMessage;
 use App\Jobs\CheckPushReceipts;
 use App\Models\PushToken;
-use Illuminate\Support\Facades\Log;
 
 /**
  * Sends one push to every device of the given Viewers. A device Expo already
@@ -39,19 +38,17 @@ final readonly class NotifyViewers
             $tokens,
         ));
 
-        $unregistered = [];
+        $refused = [];
         $tokensByReceipt = [];
         foreach ($tickets as $index => $ticket) {
             if ($ticket->receiptId !== null) {
                 $tokensByReceipt[$ticket->receiptId] = $tokens[$index];
-            } elseif ($ticket->deviceNotRegistered()) {
-                $unregistered[] = $tokens[$index];
             } else {
-                Log::warning('Expo refused a push.', ['error' => $ticket->error]);
+                $refused[$tokens[$index]] = $ticket;
             }
         }
 
-        PushToken::query()->whereIn('token', $unregistered)->delete();
+        PruneDevices::after($refused, 'Expo refused a push.');
 
         if ($tokensByReceipt !== []) {
             CheckPushReceipts::dispatch($tokensByReceipt)->delay(now()->addMinutes(self::RECEIPT_DELAY_MINUTES));

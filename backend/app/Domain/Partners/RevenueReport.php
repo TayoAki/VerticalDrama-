@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\Partners;
 
+use App\Integrations\RevenueCat\Environment;
+use App\Integrations\RevenueCat\EventType;
 use App\Models\Partner;
 use App\Models\PlusEvent;
 use App\Models\Series;
@@ -68,10 +70,10 @@ final readonly class RevenueReport
         $totals = PlusEvent::query()
             ->toBase()
             ->select('paywall_series_id')
-            ->selectRaw('count(case when type = ? then 1 end) as subscriptions_started', ['INITIAL_PURCHASE'])
+            ->selectRaw('count(case when type = ? then 1 end) as subscriptions_started', [EventType::InitialPurchase->value])
             // Each price becomes whole ten-thousandths before the sum, so SQLite's floats never add up.
             ->selectRaw('sum(cast(round(coalesce(price_in_usd, 0) * 10000) as bigint)) as gross_revenue')
-            ->where('environment', 'PRODUCTION')
+            ->where('environment', Environment::Production->value)
             ->where('occurred_at', '>=', $firstDay)
             ->where('occurred_at', '<', $lastDay->addDay())
             ->groupBy('paywall_series_id')

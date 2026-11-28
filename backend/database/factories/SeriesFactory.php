@@ -36,13 +36,15 @@ final class SeriesFactory extends Factory
     }
 
     /**
-     * A published Series: Staff confirmed every character is 18 or older.
+     * A published Series: Staff confirmed every character is 18 or older and
+     * disclosed its AI-generated content.
      */
     public function live(): static
     {
         return $this->state(fn () => [
             'status' => SeriesStatus::Live,
             'adult_characters_confirmed_at' => now(),
+            'ai_generated_disclosed_at' => now(),
         ]);
     }
 

@@ -60,7 +60,7 @@ final class CatalogueSeeder extends Seeder
             'drops_at' => '2026-11-01 17:00:00',
             'free_episode_count' => 7,
             'sort_order' => 1,
-        ], adultCharactersConfirmed: true);
+        ], adultCharactersConfirmed: true, aiGeneratedDisclosed: true);
 
         foreach (self::MISS_MALFOID_SEASON as $number => [$title, $cliffhangerAt]) {
             // The season dropped one Episode a day from November 1.

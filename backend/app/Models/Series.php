@@ -34,6 +34,7 @@ use Illuminate\Support\Facades\Storage;
  * @property int|null $partner_id
  * @property int $sort_order
  * @property CarbonImmutable|null $adult_characters_confirmed_at
+ * @property CarbonImmutable|null $ai_generated_disclosed_at
  * @property-read Partner|null $partner
  */
 #[Fillable(['slug', 'title', 'world', 'trope', 'synopsis', 'poster_path', 'status', 'drops_at', 'free_episode_count', 'partner_id', 'sort_order'])]
@@ -63,6 +64,7 @@ class Series extends Model
             'free_episode_count' => 'integer',
             'sort_order' => 'integer',
             'adult_characters_confirmed_at' => 'immutable_datetime',
+            'ai_generated_disclosed_at' => 'immutable_datetime',
         ];
     }
 

@@ -92,6 +92,10 @@ final class SeriesForm
                             ->label('Every character in this Series is 18 or older')
                             ->helperText('Required before the Series can be Live.')
                             ->columnSpanFull(),
+                        Checkbox::make('ai_generated_disclosed')
+                            ->label('Includes AI-generated content')
+                            ->helperText('Required before the Series can be Live. Its page tells Viewers the Episodes are made with AI.')
+                            ->columnSpanFull(),
                     ]),
                 Section::make('Partner')
                     ->schema([

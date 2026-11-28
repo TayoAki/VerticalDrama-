@@ -100,7 +100,7 @@ function goLiveInTheCms(Series $series): void
     test()->actingAs(User::factory()->create());
 
     Livewire::test(EditSeries::class, ['record' => $series->getRouteKey()])
-        ->fillForm(['status' => 'live', 'adult_characters_confirmed' => true])
+        ->fillForm(['status' => 'live', 'adult_characters_confirmed' => true, 'ai_generated_disclosed' => true])
         ->call('save')
         ->assertHasNoFormErrors();
 }

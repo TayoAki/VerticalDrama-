@@ -94,13 +94,53 @@ it('refuses to publish a Series until Staff confirm every character is 18 or old
     expect(discoverCards())->toBe([]);
 });
 
-it('publishes a Series once Staff confirm every character is 18 or older', function () {
+it('publishes a Series once Staff confirm every character is 18 or older and disclose the AI-generated content', function () {
     $series = Series::factory()->comingSoon()->create(['slug' => 'miss-malfoid']);
 
     Livewire::test(EditSeries::class, ['record' => $series->getRouteKey()])
-        ->fillForm(['status' => 'live', 'adult_characters_confirmed' => true])
+        ->fillForm(['status' => 'live', 'adult_characters_confirmed' => true, 'ai_generated_disclosed' => true])
         ->call('save')
         ->assertHasNoFormErrors();
+
+    expect(discoverCards()[0]['status'])->toBe('live');
+});
+
+it('refuses to publish a Series until Staff tick that it includes AI-generated content', function () {
+    $series = Series::factory()->comingSoon()->create(['slug' => 'miss-malfoid']);
+
+    Livewire::test(EditSeries::class, ['record' => $series->getRouteKey()])
+        ->fillForm(['status' => 'live', 'adult_characters_confirmed' => true, 'ai_generated_disclosed' => false])
+        ->call('save')
+        ->assertHasFormErrors(['ai_generated_disclosed']);
+
+    expect(discoverCards()[0]['status'])->toBe('coming_soon');
+});
+
+it('lets Staff announce a Coming soon Series before ticking the AI-generated disclosure', function () {
+    Livewire::test(CreateSeries::class)
+        ->fillForm([
+            'title' => 'Family Business',
+            'slug' => 'family-business',
+            'world' => 'Supernatural',
+            'trope' => 'found_family',
+            'synopsis' => 'The Winchesters take in a stray.',
+            'status' => 'coming_soon',
+            'ai_generated_disclosed' => false,
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(discoverCards()[0]['status'])->toBe('coming_soon');
+});
+
+it('remembers the AI-generated disclosure, and won’t let Staff untick it on a Live Series', function () {
+    $series = Series::factory()->live()->create(['slug' => 'miss-malfoid']);
+
+    Livewire::test(EditSeries::class, ['record' => $series->getRouteKey()])
+        ->assertSchemaStateSet(['ai_generated_disclosed' => true])
+        ->fillForm(['ai_generated_disclosed' => false])
+        ->call('save')
+        ->assertHasFormErrors(['ai_generated_disclosed']);
 
     expect(discoverCards()[0]['status'])->toBe('live');
 });

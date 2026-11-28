@@ -20,7 +20,7 @@ final class Discover
     {
         /** @var Collection<int, Series> $series */
         $series = Series::query()
-            ->withCount('episodes')
+            ->withCount('droppedEpisodes')
             ->orderByRaw('case when status = ? then 0 else 1 end', [SeriesStatus::Live->value])
             ->orderBy('sort_order')
             ->orderBy('id')

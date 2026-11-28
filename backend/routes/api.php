@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\BunnyWebhookController;
 use App\Http\Controllers\Api\V1\DiscoverController;
+use App\Http\Controllers\Api\V1\FeedController;
 use App\Http\Controllers\Api\V1\MeController;
+use App\Http\Controllers\Api\V1\PlaybackController;
 use App\Http\Controllers\Api\V1\SeriesController;
 use App\Http\Controllers\Api\V1\ViewerController;
+use App\Http\Controllers\Api\V1\WatchProgressController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -19,5 +22,9 @@ Route::prefix('v1')->group(function () {
 
         Route::get('discover', [DiscoverController::class, 'index']);
         Route::get('series/{series:slug}', [SeriesController::class, 'show']);
+
+        Route::get('feed', [FeedController::class, 'index']);
+        Route::post('episodes/{episode}/playback', [PlaybackController::class, 'store']);
+        Route::put('episodes/{episode}/progress', [WatchProgressController::class, 'update']);
     });
 });

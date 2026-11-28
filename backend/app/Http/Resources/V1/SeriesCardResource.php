@@ -9,7 +9,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * The contract's `SeriesCard` shape. Load the Series with `withCount('episodes')`.
+ * The contract's `SeriesCard` shape. Load the Series with
+ * `withCount('droppedEpisodes')`: Episodes before their Drop don't count.
  *
  * @mixin Series
  */
@@ -30,7 +31,7 @@ class SeriesCardResource extends JsonResource
             'status' => $this->status,
             'drops_at' => $this->drops_at,
             'poster_url' => $this->posterUrl(),
-            'episode_count' => $this->episodes_count,
+            'episode_count' => $this->dropped_episodes_count,
             'free_episode_count' => $this->free_episode_count,
             // My List (ticket 07) and Reminders (ticket 09) fill these in.
             'saved' => false,

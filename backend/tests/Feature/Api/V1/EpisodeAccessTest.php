@@ -11,6 +11,8 @@ use App\Models\Viewer;
 /*
  * Episode access, as the Series page's Episode list reports it. Every other
  * caller (playback, the feed, Ballots, the web landing page) asks the same rule.
+ * An Episode before its Drop is invisible: lists leave it out, and asking for
+ * it directly finds it unavailable (see PlaybackTest).
  */
 
 /**
@@ -59,17 +61,19 @@ it('grants Locked episodes to a Viewer with Plus', function () {
     expect(accessOnSeriesPage('miss-malfoid'))->toBe([7 => 'granted', 8 => 'granted']);
 });
 
-it('makes an Episode unavailable until its Drop, even with Plus', function () {
+it('keeps an Episode off the Series page until its Drop, even with Plus', function () {
     $series = Series::factory()->live()->create(['slug' => 'miss-malfoid']);
-    Episode::factory()->for($series)->watchable()->create(['number' => 1, 'drops_at' => '2026-12-02 17:00:00']);
+    Episode::factory()->for($series)->watchable()->create(['number' => 1, 'drops_at' => '2026-11-30 17:00:00']);
     Episode::factory()->for($series)->watchable()->create(['number' => 9, 'drops_at' => '2026-12-02 17:00:00']);
     actingAsViewer(Viewer::factory()->plusUntil(now()->addMonth())->create());
 
-    expect(accessOnSeriesPage('miss-malfoid'))->toBe([1 => 'unavailable', 9 => 'unavailable']);
+    expect(accessOnSeriesPage('miss-malfoid'))->toBe([1 => 'granted'])
+        ->and($this->getJson('/api/v1/series/miss-malfoid')->json('series.episode_count'))->toBe(1);
 
     $this->travelTo('2026-12-02 17:00:00');
 
-    expect(accessOnSeriesPage('miss-malfoid'))->toBe([1 => 'granted', 9 => 'granted']);
+    expect(accessOnSeriesPage('miss-malfoid'))->toBe([1 => 'granted', 9 => 'granted'])
+        ->and($this->getJson('/api/v1/series/miss-malfoid')->json('series.episode_count'))->toBe(2);
 });
 
 it('makes every Episode of a Coming soon Series unavailable', function () {

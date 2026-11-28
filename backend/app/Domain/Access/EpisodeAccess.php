@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Access;
 
+use App\Domain\Catalogue\CutKind;
 use App\Models\Cut;
 use App\Models\Episode;
 use App\Models\Viewer;
@@ -15,8 +16,10 @@ use Illuminate\Support\Collection;
  * and every Episode list ask it.
  *
  *     $access = EpisodeAccess::for($viewer, $episode);
- *     $access->ruling;     // AccessRuling::Granted | Locked | Unavailable
- *     $access->readyCuts;  // the Cuts that can play, when granted
+ *     $access->ruling;          // AccessRuling::Granted | Locked | Unavailable
+ *     $access->readyCuts;       // the Cuts that can play, when granted
+ *     $access->paywall();       // what the paywall says, when locked
+ *     $access->ensureGranted(); // throws EpisodeLocked or EpisodeUnavailable
  *
  * The rule, in order:
  * 1. Unavailable before the Episode's Drop, while its Series isn't Live, once
@@ -36,6 +39,7 @@ final readonly class EpisodeAccess
     private function __construct(
         public AccessRuling $ruling,
         public Collection $readyCuts,
+        private Episode $episode,
     ) {}
 
     public static function for(?Viewer $viewer, Episode $episode): self
@@ -46,13 +50,74 @@ final readonly class EpisodeAccess
             || ! $episode->series->isLive()
             || $episode->taken_down_at !== null
             || $readyCuts->isEmpty()) {
-            return new self(AccessRuling::Unavailable, collect());
+            return new self(AccessRuling::Unavailable, collect(), $episode);
         }
 
         if ($episode->number <= $episode->series->free_episode_count || $viewer?->hasPlus()) {
-            return new self(AccessRuling::Granted, $readyCuts);
+            return new self(AccessRuling::Granted, $readyCuts, $episode);
         }
 
-        return new self(AccessRuling::Locked, collect());
+        return new self(AccessRuling::Locked, collect(), $episode);
+    }
+
+    public function isGranted(): bool
+    {
+        return $this->ruling === AccessRuling::Granted;
+    }
+
+    /**
+     * The Cut to play: the one wanted if it is ready, otherwise the other
+     * ready one. Null unless granted.
+     */
+    public function cutToPlay(CutKind $wanted): ?Cut
+    {
+        return $this->readyCuts->first(fn (Cut $cut) => $cut->kind === $wanted) ?? $this->readyCuts->first();
+    }
+
+    /**
+     * The kinds of the ready Cuts, Anime before Real.
+     *
+     * @return list<CutKind>
+     */
+    public function availableCuts(): array
+    {
+        return array_values(array_filter(
+            CutKind::cases(),
+            fn (CutKind $kind) => $this->readyCuts->contains(fn (Cut $cut) => $cut->kind === $kind),
+        ));
+    }
+
+    /**
+     * The paywall's context when the Episode is Locked: its Series, its number
+     * and how many Episodes remain from it (itself included) to the latest that
+     * has dropped. Null unless locked. It counts with a query, so ask only when
+     * showing it.
+     */
+    public function paywall(): ?Paywall
+    {
+        if ($this->ruling !== AccessRuling::Locked) {
+            return null;
+        }
+
+        $series = $this->episode->series;
+
+        return new Paywall(
+            series: $series,
+            episodeNumber: $this->episode->number,
+            remainingEpisodeCount: $series->droppedEpisodes()->where('number', '>=', $this->episode->number)->count(),
+        );
+    }
+
+    /**
+     * @throws EpisodeLocked when the Viewer needs Plus first
+     * @throws EpisodeUnavailable when nobody can play it now
+     */
+    public function ensureGranted(): void
+    {
+        match ($this->ruling) {
+            AccessRuling::Granted => null,
+            AccessRuling::Locked => throw new EpisodeLocked($this->paywall()),
+            AccessRuling::Unavailable => throw new EpisodeUnavailable,
+        };
     }
 }

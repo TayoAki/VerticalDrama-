@@ -7,6 +7,8 @@ namespace App\Models;
 use Carbon\CarbonImmutable;
 use Database\Factories\EpisodeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -26,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $taken_down_at
  * @property-read Series $series
  * @property-read Collection<int, Cut> $cuts
+ * @property-read Collection<int, WatchProgress> $watchProgress
  */
 #[Fillable(['number', 'title', 'cliffhanger_at_seconds', 'drops_at', 'taken_down_at'])]
 class Episode extends Model
@@ -57,5 +60,33 @@ class Episode extends Model
     public function cuts(): HasMany
     {
         return $this->hasMany(Cut::class)->chaperone();
+    }
+
+    /**
+     * Episodes past their Drop. Before it an Episode is invisible to Viewers.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function dropped(Builder $query): void
+    {
+        $query->where('drops_at', '<=', now());
+    }
+
+    /**
+     * Every Viewer's progress in this Episode. Eager-load it constrained to one
+     * Viewer (`whereBelongsTo($viewer)`) when listing Episodes.
+     *
+     * @return HasMany<WatchProgress, $this>
+     */
+    public function watchProgress(): HasMany
+    {
+        return $this->hasMany(WatchProgress::class);
+    }
+
+    /** One Viewer's progress in this Episode, from the loaded `watchProgress`. */
+    public function progressOf(?Viewer $viewer): ?WatchProgress
+    {
+        return $viewer === null ? null : $this->watchProgress->firstWhere('viewer_id', $viewer->id);
     }
 }

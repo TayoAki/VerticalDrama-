@@ -71,6 +71,17 @@ it('shows each card’s status, Drop date and Episode count', function () {
     ]);
 });
 
+it('counts only the Episodes that have dropped', function () {
+    $this->travelTo('2026-12-01 12:00:00');
+    $series = Series::factory()->live()->create();
+    Episode::factory()->for($series)->create(['number' => 1, 'drops_at' => '2026-11-30 17:00:00']);
+    Episode::factory()->for($series)->create(['number' => 2, 'drops_at' => '2026-12-01 12:00:00']);
+    Episode::factory()->for($series)->create(['number' => 3, 'drops_at' => '2026-12-02 17:00:00']);
+    actingAsViewer();
+
+    $this->getJson('/api/v1/discover')->assertJsonPath('sections.0.series.0.episode_count', 2);
+});
+
 it('is empty before Staff publish anything', function () {
     actingAsViewer();
 

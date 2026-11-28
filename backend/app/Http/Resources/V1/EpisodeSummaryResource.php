@@ -11,7 +11,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * The contract's `EpisodeSummary` shape, with `access` ruled by `EpisodeAccess`
- * for the Viewer making the request. Load the Episode's `series` and `cuts`.
+ * and the progress of the Viewer making the request. Load the Episode's
+ * `series`, `cuts` and `watchProgress` (constrained to that Viewer).
  *
  * @mixin Episode
  */
@@ -22,14 +23,16 @@ final class EpisodeSummaryResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $viewer = $request->user('sanctum');
+        $progress = $this->progressOf($viewer);
+
         return [
             'id' => $this->id,
             'number' => $this->number,
             'title' => $this->title,
-            'access' => EpisodeAccess::for($request->user('sanctum'), $this->resource)->ruling,
-            // Watch progress (ticket 03) fills these in.
-            'progress_seconds' => 0,
-            'completed' => false,
+            'access' => EpisodeAccess::for($viewer, $this->resource)->ruling,
+            'progress_seconds' => $progress->position_seconds ?? 0,
+            'completed' => $progress?->isCompleted() ?? false,
         ];
     }
 }

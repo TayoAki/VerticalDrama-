@@ -72,6 +72,18 @@ class Series extends Model
     }
 
     /**
+     * The Episodes Viewers can see. An Episode before its Drop is invisible to
+     * them, so every list and count shown to a Viewer uses this, never
+     * `episodes`. Asked about directly, such an Episode is unavailable.
+     *
+     * @return HasMany<Episode, $this>
+     */
+    public function droppedEpisodes(): HasMany
+    {
+        return $this->episodes()->dropped();
+    }
+
+    /**
      * @return BelongsTo<Partner, $this>
      */
     public function partner(): BelongsTo

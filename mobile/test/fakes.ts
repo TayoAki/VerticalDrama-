@@ -94,6 +94,7 @@ export function aFeedItem({ episode = {}, series = {}, ...overrides }: FeedItemO
     share_url: `https://headcanon.test/s/${card.slug}/e/${summary.number}`,
     poster_url: card.poster_url,
     has_vote: false,
+    voted_for_this: false,
     ...overrides,
   };
 }
@@ -132,6 +133,7 @@ export function aVote(overrides: Partial<Vote> = {}): Vote {
     ],
     my_option_id: null,
     winning_option_id: null,
+    next_episode_drops_at: null,
     ...overrides,
   };
 }

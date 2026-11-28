@@ -88,6 +88,8 @@ export type FeedItem = {
   share_url: string;
   poster_url: string | null;
   has_vote: boolean;
+  /** This Episode resolves a Vote whose winning Option was the Viewer's pick: "You voted for this". */
+  voted_for_this: boolean;
 };
 
 export type Paywall = {
@@ -116,6 +118,8 @@ export type Vote = {
   /** Present only once the Viewer has voted or the Vote is closed. */
   total_ballots?: number;
   winning_option_id: number | null;
+  /** When the Series' next Episode drops, or null when none is scheduled. */
+  next_episode_drops_at: Timestamp | null;
 };
 
 export type DiscoverSection = {

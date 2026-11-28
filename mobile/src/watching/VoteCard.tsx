@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Vote, VoteOption } from '@/api/types';
+import { formatWhenItDrops } from '@/catalogue/format';
 import { colors } from '@/theme';
 
 import { useCliffhangerVote } from './useCliffhangerVote';
@@ -13,8 +14,8 @@ const count = new Intl.NumberFormat('en-US');
  * asks, it sits over the frozen frame with the two Options as big buttons, as
  * in Yubo's "Would you rather". Once the Viewer votes, the results fill in in
  * the same place, as in Commons' polls: each Option's share, a check on their
- * pick and how many fans voted. A closed Vote shows its results and the
- * winning Option straight away.
+ * pick and how many fans voted, then when the next episode drops (flow 9). A
+ * closed Vote shows its results and the winning Option straight away.
  *
  * Render it on the active page only, for a granted Episode whose playback is
  * loaded (see `useCliffhangerVote`).
@@ -92,6 +93,9 @@ function Results({ vote }: { vote: Vote }) {
       <Text style={styles.total}>
         {count.format(total)} {total === 1 ? 'fan' : 'fans'} voted
       </Text>
+      {vote.next_episode_drops_at ? (
+        <Text style={styles.total}>Next episode drops {formatWhenItDrops(vote.next_episode_drops_at)}</Text>
+      ) : null}
     </>
   );
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Carbon\CarbonImmutable;
+use Closure;
 use Database\Factories\EpisodeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -101,6 +102,34 @@ class Episode extends Model
     public function progressOf(?Viewer $viewer): ?WatchProgress
     {
         return $viewer === null ? null : $this->watchProgress->firstWhere('viewer_id', $viewer->id);
+    }
+
+    /**
+     * The Votes this Episode resolves: their Ballot holders get "Your ending
+     * dropped" when it Drops.
+     *
+     * @return HasMany<Vote, $this>
+     */
+    public function resolvedVotes(): HasMany
+    {
+        return $this->hasMany(Vote::class, 'resolved_by_episode_id');
+    }
+
+    /**
+     * For `withExists()`: sets `voted_for_this`, whether this Episode resolves
+     * a closed Vote whose winning Option is the one the Viewer picked, so it
+     * can say "You voted for this" (flow 9).
+     *
+     * @return array<string, Closure(Builder<Vote>): mixed>
+     */
+    public static function votedForBy(Viewer $viewer): array
+    {
+        return ['resolvedVotes as voted_for_this' => fn (Builder $query) => $query
+            ->whereNotNull('winning_option_id')
+            ->where(fn (Builder $closed) => $closed->whereNotNull('closed_at')->orWhere('closes_at', '<=', now()))
+            ->whereHas('ballots', fn (Builder $ballots) => $ballots
+                ->whereBelongsTo($viewer)
+                ->whereColumn('ballots.option_id', 'votes.winning_option_id'))];
     }
 
     /** Whether Staff took the Episode down; nobody can see it until they put it back up. */

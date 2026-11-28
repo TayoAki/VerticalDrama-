@@ -93,6 +93,7 @@ it('opens a new Viewer on episode 1 of the first Live Series', function () {
             'share_url' => 'http://localhost/s/miss-malfoid/e/1',
             'poster_url' => 'http://localhost/storage/posters/miss-malfoid.jpg',
             'has_vote' => false,
+            'voted_for_this' => false,
         ]);
 });
 

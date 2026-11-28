@@ -12,7 +12,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * The contract's `Vote` shape, as one Viewer sees it. `ballot_count`,
  * `percent` and `total_ballots` appear only once they have voted or the Vote
- * is closed.
+ * is closed. `next_episode_drops_at` is when the Series' next Episode drops,
+ * or null.
  *
  * @mixin VoteResults
  */
@@ -39,6 +40,7 @@ final class VoteResource extends JsonResource
             'my_option_id' => $this->myOptionId,
             ...($revealed ? ['total_ballots' => $this->totalBallots()] : []),
             'winning_option_id' => $this->winningOptionId(),
+            'next_episode_drops_at' => $this->nextEpisodeDropsAt(),
         ];
     }
 }

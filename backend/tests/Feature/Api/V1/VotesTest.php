@@ -52,6 +52,7 @@ it('shows an open Vote’s question and two Options, without counts before the V
             ],
             'my_option_id' => null,
             'winning_option_id' => null,
+            'next_episode_drops_at' => null,
         ],
     ]);
 });
@@ -87,6 +88,7 @@ it('counts the Viewer’s Ballot and shows the results: counts, percentages, the
             'my_option_id' => $first->id,
             'total_ballots' => 7,
             'winning_option_id' => null,
+            'next_episode_drops_at' => null,
         ],
     ]);
     // The Viewer sees the same results when they come back.
@@ -264,6 +266,90 @@ it('builds the feed in the same number of queries however many Episodes have Vot
     foreach (range(3, 10) as $number) {
         episodeWithVote($number);
     }
+
+    expect($queriesFor())->toBe($withTwo);
+});
+
+it('says when the Series’ next Episode drops, for the results card', function () {
+    $episode = episodeWithVote(1);
+    Episode::factory()->for($this->series)->watchable()->create(['number' => 3, 'drops_at' => '2026-12-03 17:00:00']);
+    Episode::factory()->for($this->series)->watchable()->create(['number' => 2, 'drops_at' => '2026-12-02 17:00:00']);
+    // Taken down before it drops, so it won't.
+    Episode::factory()->for($this->series)->watchable()->create(['number' => 4, 'drops_at' => '2026-12-01 18:00:00', 'taken_down_at' => '2026-12-01 09:00:00']);
+    actingAsViewer();
+
+    $this->getJson("/api/v1/episodes/{$episode->id}/vote")->assertJsonPath('vote.next_episode_drops_at', '2026-12-02T17:00:00.000000Z');
+    $this->postJson("/api/v1/votes/{$episode->vote->id}/ballots", ['option_id' => $episode->vote->options[0]->id])
+        ->assertCreated()
+        ->assertJsonPath('vote.next_episode_drops_at', '2026-12-02T17:00:00.000000Z');
+});
+
+/**
+ * Episode 1 with a Vote that Episode 2 resolves, and a Viewer who cast a
+ * Ballot for the Option at `$picked` while it was open. Staff then close it
+ * with the Option at `$won` as the winner (or leave it open).
+ *
+ * @return array{Viewer, Episode, Episode}
+ */
+function voterOnAResolvedVote(int $picked, ?int $won): array
+{
+    $voted = episodeWithVote(1);
+    $resolving = Episode::factory()->for(test()->series)->watchable()->create(['number' => 2]);
+    $vote = $voted->vote;
+    $vote->forceFill(['resolved_by_episode_id' => $resolving->id])->save();
+    $viewer = actingAsViewer();
+    test()->postJson("/api/v1/votes/{$vote->id}/ballots", ['option_id' => $vote->options[$picked - 1]->id])->assertCreated();
+    if ($won !== null) {
+        $vote->forceFill(['closed_at' => now(), 'winning_option_id' => $vote->options[$won - 1]->id])->save();
+    }
+
+    return [$viewer, $voted, $resolving];
+}
+
+it('says “You voted for this” on the Episode that resolves a Vote the Viewer’s pick won', function () {
+    [, $voted] = voterOnAResolvedVote(picked: 2, won: 2);
+
+    $items = $this->getJson("/api/v1/feed?from_episode={$voted->id}")->assertOk()->json('items');
+
+    expect(array_column($items, 'voted_for_this'))->toBe([false, true]);
+});
+
+it('doesn’t say it when the Viewer’s pick lost, the Vote is still open, or someone else voted', function () {
+    [, $voted] = voterOnAResolvedVote(picked: 1, won: 2);
+    $votedFor = fn () => array_column($this->getJson("/api/v1/feed?from_episode={$voted->id}")->assertOk()->json('items'), 'voted_for_this');
+    expect($votedFor())->toBe([false, false]);
+
+    // A winner stored on a Vote that is still open isn't one yet.
+    $voted->vote->forceFill(['closed_at' => null, 'winning_option_id' => $voted->vote->options[0]->id])->save();
+    expect($votedFor())->toBe([false, false]);
+
+    $voted->vote->forceFill(['closed_at' => now()])->save();
+    expect($votedFor())->toBe([false, true]);
+    actingAsViewer();
+    expect($votedFor())->toBe([false, false]);
+});
+
+it('works out “You voted for this” in the same number of queries however many Episodes resolve Votes', function () {
+    $viewer = actingAsViewer();
+    $resolveWithBallots = function (int $from, int $to) use ($viewer) {
+        foreach (range($from, $to) as $number) {
+            $vote = episodeWithVote($number)->vote;
+            $resolving = Episode::factory()->for(test()->series)->watchable()->create(['number' => $number + 10]);
+            Ballot::factory()->for($vote->options[0])->for($viewer)->create();
+            $vote->forceFill(['resolved_by_episode_id' => $resolving->id, 'closed_at' => now(), 'winning_option_id' => $vote->options[0]->id])->save();
+        }
+    };
+    $queriesFor = function (): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        test()->getJson('/api/v1/feed')->assertOk();
+
+        return count(DB::getQueryLog());
+    };
+    $resolveWithBallots(1, 2);
+    $withTwo = $queriesFor();
+
+    $resolveWithBallots(3, 9);
 
     expect($queriesFor())->toBe($withTwo);
 });

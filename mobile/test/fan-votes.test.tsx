@@ -150,6 +150,46 @@ describe('Fan votes', () => {
     expect(player.isPlaying()).toBe(true);
   });
 
+  it('says when the next episode drops under the results', async () => {
+    const inThreeDays = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+    const { player } = await watchEpisodeOne(aVote({ my_option_id: 12, next_episode_drops_at: inThreeDays }));
+
+    await player.emitTimeUpdate(55);
+
+    expect(await screen.findByText('6 fans voted')).toBeOnTheScreen();
+    expect(screen.getByText('Next episode drops in 3 days')).toBeOnTheScreen();
+  });
+
+  it('gives the date when the next episode drops more than a week away', async () => {
+    const { player } = await watchEpisodeOne(aVote({ my_option_id: 12, next_episode_drops_at: '2099-01-15T17:00:00.000000Z' }));
+
+    await player.emitTimeUpdate(55);
+
+    expect(await screen.findByText('Next episode drops Jan 15')).toBeOnTheScreen();
+  });
+
+  it('says nothing about the next episode when none is scheduled', async () => {
+    const { player } = await watchEpisodeOne(aVote({ my_option_id: 12 }));
+
+    await player.emitTimeUpdate(55);
+
+    expect(await screen.findByText('6 fans voted')).toBeOnTheScreen();
+    expect(screen.queryByText(/^Next episode drops/)).not.toBeOnTheScreen();
+  });
+
+  it('says “You voted for this” on the Episode that resolves a Vote the Viewer’s pick won', async () => {
+    const feed = missMalfoid([1, 2]).map((item) => (item.episode.number === 1 ? { ...item, voted_for_this: true } : item));
+    await watchEpisodeOne(aVote(), feed);
+
+    expect(screen.getByText('You voted for this')).toBeOnTheScreen();
+  });
+
+  it('says nothing of the kind on other Episodes', async () => {
+    await watchEpisodeOne();
+
+    expect(screen.queryByText('You voted for this')).not.toBeOnTheScreen();
+  });
+
   it('shows the Viewer’s earlier pick instead of asking again', async () => {
     const { api, player } = await watchEpisodeOne(aVote({ my_option_id: 12 }));
 

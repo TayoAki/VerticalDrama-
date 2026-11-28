@@ -104,10 +104,20 @@ export function FeedPage({
   );
 }
 
-/** Bottom left: Series title, "EP n of N", World and Trope (flow 2). */
+/**
+ * Bottom left: Series title, "EP n of N", World and Trope (flow 2), with
+ * "You voted for this" on an Episode that resolves a Vote the Viewer's pick
+ * won (flow 9).
+ */
 function EpisodeInfo({ item }: { item: FeedItem }) {
   return (
     <View style={styles.info} pointerEvents="none">
+      {item.voted_for_this ? (
+        <View style={styles.votedPill}>
+          <Ionicons name="checkmark-circle" size={14} color={colors.background} />
+          <Text style={styles.votedLabel}>You voted for this</Text>
+        </View>
+      ) : null}
       <Text style={styles.episodePill}>
         EP {item.episode.number} of {item.episode_count}
       </Text>
@@ -289,6 +299,21 @@ const styles = StyleSheet.create({
     right: 96,
     bottom: 24,
     gap: 6,
+  },
+  votedPill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: colors.accent,
+  },
+  votedLabel: {
+    color: colors.background,
+    fontSize: 13,
+    fontWeight: '700',
   },
   episodePill: {
     alignSelf: 'flex-start',

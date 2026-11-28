@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Domain\Votes;
 
+use App\Models\Episode;
 use App\Models\Option;
 use App\Models\Viewer;
 use App\Models\Vote;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 /**
@@ -86,6 +88,23 @@ final readonly class VoteResults
         return $this->options()->reduce(
             fn (?Option $leader, Option $option) => $leader === null || $this->ballotCount($option) > $this->ballotCount($leader) ? $option : $leader,
         );
+    }
+
+    /**
+     * When the next Episode of the Vote's Series drops, if one is scheduled
+     * (and not taken down), so the results card can say when the story goes on
+     * (flow 9). It counts with a query, so ask only when showing it.
+     */
+    public function nextEpisodeDropsAt(): ?CarbonImmutable
+    {
+        $dropsAt = Episode::query()
+            ->whereIn('series_id', Episode::query()->whereKey($this->vote->episode_id)->select('series_id'))
+            ->where('drops_at', '>', now())
+            ->whereNull('taken_down_at')
+            ->orderBy('drops_at')
+            ->value('drops_at');
+
+        return $dropsAt === null ? null : CarbonImmutable::parse($dropsAt);
     }
 
     public function totalBallots(): int

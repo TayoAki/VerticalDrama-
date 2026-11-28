@@ -34,6 +34,8 @@ final class FeedItemResource extends JsonResource
             'poster_url' => $series->posterUrl(),
             // Open or closed: the app shows a closed Vote's winner at the Cliffhanger too.
             'has_vote' => (bool) $this->vote_exists,
+            // This Episode resolves a Vote the Viewer's pick won: "You voted for this".
+            'voted_for_this' => (bool) $this->voted_for_this,
         ];
     }
 }

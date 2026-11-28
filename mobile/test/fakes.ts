@@ -1,5 +1,17 @@
 import { ApiError, type ApiClient } from '@/api/client';
-import type { DiscoverSection, EpisodeSummary, SeriesCard, SeriesDetail, SeriesResponse, Viewer } from '@/api/types';
+import type {
+  DiscoverSection,
+  EpisodeSummary,
+  FeedItem,
+  FeedQuery,
+  Playback,
+  PlaybackRequest,
+  ProgressRequest,
+  SeriesCard,
+  SeriesDetail,
+  SeriesResponse,
+  Viewer,
+} from '@/api/types';
 
 export function aViewer(overrides: Partial<Viewer> = {}): Viewer {
   return {
@@ -54,12 +66,55 @@ export function anEpisode(overrides: Partial<EpisodeSummary> = {}): EpisodeSumma
   };
 }
 
+type FeedItemOverrides = Partial<Omit<FeedItem, 'episode' | 'series'>> & {
+  episode?: Partial<EpisodeSummary>;
+  series?: Partial<SeriesCard>;
+};
+
+/** A For You item: an Episode of Miss Malfoid unless overridden. Episode ids default to 100 + number. */
+export function aFeedItem({ episode = {}, series = {}, ...overrides }: FeedItemOverrides = {}): FeedItem {
+  const card = aSeriesCard(series);
+  const summary = anEpisode({ id: 100 + (episode.number ?? 1), ...episode });
+  return {
+    episode: summary,
+    series: card,
+    episode_count: card.episode_count,
+    like_count: 0,
+    liked: false,
+    share_url: `https://headcanon.test/s/${card.slug}/e/${summary.number}`,
+    poster_url: card.poster_url,
+    has_vote: false,
+    ...overrides,
+  };
+}
+
+/** What POST /episodes/{id}/playback answers for a granted Episode. */
+export function aPlayback(episodeId: number, overrides: Partial<Playback> = {}): Playback {
+  return {
+    url: `https://bunny.test/episode-${episodeId}/playlist.m3u8`,
+    expires_at: '2026-12-01T18:00:00.000000Z',
+    cut: 'anime',
+    available_cuts: ['anime'],
+    cliffhanger_at_seconds: 55,
+    resume_at_seconds: 0,
+    ...overrides,
+  };
+}
+
 /** What the fake API's catalogue endpoints answer. */
 export type FakeCatalogue = {
   /** GET /discover's sections, in the order the backend would send them. */
   discover?: DiscoverSection[];
   /** GET /series/{slug} answers for each of these; any other slug is a 404. */
   series?: SeriesResponse[];
+  /**
+   * GET /feed's items, from the Resume point on. With `from_episode`, the feed
+   * starts at that Episode instead. POST /episodes/{id}/playback answers for
+   * these: `aPlayback` when granted, 402 with the Paywall when locked, else 404.
+   */
+  feed?: FeedItem[];
+  /** Overrides playback's answer for a granted Episode, by Episode id. */
+  playback?: Record<number, Partial<Playback>>;
 };
 
 /**
@@ -68,7 +123,7 @@ export type FakeCatalogue = {
  * the API never issued gets a 401. Each endpoint is a jest.fn, so a test can
  * override one (`api.getMe.mockRejectedValueOnce(...)`) or check it was called.
  */
-export function createFakeApi({ discover = [], series = [] }: FakeCatalogue = {}) {
+export function createFakeApi({ discover = [], series = [], feed = [], playback = {} }: FakeCatalogue = {}) {
   const viewers = new Map<string, Viewer>();
   const viewerIdByInstall = new Map<string, string>();
   const viewerIdByToken = new Map<string, string>();
@@ -115,6 +170,35 @@ export function createFakeApi({ discover = [], series = [] }: FakeCatalogue = {}
         throw new ApiError(404, { message: 'Not Found' });
       }
       return found;
+    }),
+
+    getFeed: jest.fn(async (token: string, { from_episode }: FeedQuery = {}) => {
+      viewerFor(token);
+      const start = feed.findIndex((item) => item.episode.id === from_episode);
+      return { items: start === -1 ? feed : feed.slice(start) };
+    }),
+
+    startPlayback: jest.fn(async (token: string, episodeId: number, _body: PlaybackRequest = {}) => {
+      viewerFor(token);
+      const item = feed.find((candidate) => candidate.episode.id === episodeId);
+      if (item?.episode.access === 'locked') {
+        throw new ApiError(402, {
+          paywall: {
+            series_id: item.series.id,
+            series_title: item.series.title,
+            episode_number: item.episode.number,
+            remaining_episode_count: item.episode_count - item.episode.number + 1,
+          },
+        });
+      }
+      if (item?.episode.access !== 'granted') {
+        throw new ApiError(404, { message: 'Not Found' });
+      }
+      return aPlayback(episodeId, playback[episodeId]);
+    }),
+
+    saveProgress: jest.fn(async (token: string, _episodeId: number, _body: ProgressRequest) => {
+      viewerFor(token);
     }),
   } satisfies ApiClient;
 }

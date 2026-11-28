@@ -8,6 +8,7 @@ use App\Models\Cut;
 use App\Models\Episode;
 use App\Models\Series;
 use App\Models\Viewer;
+use Carbon\CarbonImmutable;
 
 /*
  * POST /episodes/{id}/playback: a signed playlist URL when Episode access is
@@ -36,6 +37,17 @@ it('hands out a signed playlist URL for a Free episode that stops working in 6 h
         'cliffhanger_at_seconds' => 55,
         'resume_at_seconds' => 0,
     ]);
+});
+
+it('says when the URL stops working to the second it was signed for', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-01 12:00:00.750'));
+    $episode = Episode::factory()->for(Series::factory()->live())->watchable()->create(['number' => 1]);
+    actingAsViewer();
+
+    $response = $this->postJson("/api/v1/episodes/{$episode->id}/playback")->assertOk();
+
+    expect($response->json('expires_at'))->toBe('2026-12-01T18:00:00.000000Z')
+        ->and($response->json('url'))->toEndWith('?expires=1796148000');
 });
 
 /**

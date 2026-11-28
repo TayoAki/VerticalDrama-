@@ -4,6 +4,7 @@ import type { Boundaries } from '@/boundaries/AppProviders';
 import { createMemoryStorage } from '@/boundaries/storage';
 import { Root } from '@/Root';
 
+import { createFakePlayer } from './fake-player';
 import { createFakeApi } from './fakes';
 
 type RenderAppOptions = Partial<Boundaries> & {
@@ -20,6 +21,7 @@ export async function renderApp({ initialUrl = '/', ...overrides }: RenderAppOpt
   const boundaries = {
     api: createFakeApi(),
     storage: createMemoryStorage(),
+    player: createFakePlayer(),
     ...overrides,
   };
 

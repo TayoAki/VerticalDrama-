@@ -1,0 +1,171 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { ApiError } from '@/api/client';
+import type { FeedItem, Playback } from '@/api/types';
+import { usePlayer } from '@/boundaries/AppProviders';
+import { useViewerApi } from '@/session/SessionProvider';
+
+/** Progress is saved every this many seconds of playback, and on pause and at the end. */
+const PROGRESS_INTERVAL_SECONDS = 5;
+
+/** The active feed item's playback, as the page shows it. */
+export type EpisodePlayback =
+  | { state: 'loading' }
+  | { state: 'ready'; playback: Playback }
+  | { state: 'locked' }
+  | { state: 'unavailable' }
+  | { state: 'failed'; retry: () => void };
+
+type Settled = { state: 'ready'; playback: Playback } | { state: 'locked' } | { state: 'unavailable' } | { state: 'failed' };
+
+/** Saves the Viewer's position in the loaded Episode, unless it was just saved. */
+type Progress = { save(completed: boolean): void };
+
+function settle(error: unknown): Settled {
+  if (error instanceof ApiError && error.status === 402) {
+    return { state: 'locked' };
+  }
+  if (error instanceof ApiError && error.status === 404) {
+    return { state: 'unavailable' };
+  }
+  return { state: 'failed' };
+}
+
+/**
+ * Plays the active feed item in the app's one player. A granted Episode's
+ * playback URL is fetched (or taken from the prefetch made while the Viewer
+ * watched the item before it), loaded at the Resume point and played while
+ * `playing` is true. A Locked or unavailable item never asks for playback.
+ *
+ * Progress is saved every 5 seconds of playback, on pause, on leaving the
+ * item and, as completed, at its end, when `onEnd` is called too.
+ */
+export function useEpisodePlayback({
+  item,
+  next,
+  visit,
+  playing,
+  onEnd,
+}: {
+  item: FeedItem | undefined;
+  next: FeedItem | undefined;
+  /** Changes each time the Viewer lands on an item, so coming back to one starts it afresh. */
+  visit: number;
+  playing: boolean;
+  onEnd: () => void;
+}): EpisodePlayback {
+  const api = useViewerApi();
+  const player = usePlayer();
+  const prefetched = useRef(new Map<number, Promise<Playback>>());
+  const progress = useRef<Progress | null>(null);
+  const latestOnEnd = useRef(onEnd);
+  const [attempt, setAttempt] = useState(0);
+  const [settled, setSettled] = useState<{ visit: number; attempt: number; result: Settled } | null>(null);
+  const retry = useCallback(() => setAttempt((count) => count + 1), []);
+
+  const episodeId = item?.episode.id;
+  const access = item?.episode.access;
+  const nextId = next?.episode.access === 'granted' ? next.episode.id : undefined;
+
+  useEffect(() => {
+    latestOnEnd.current = onEnd;
+  });
+
+  // Fetch the active Episode's playback and load it into the player.
+  useEffect(() => {
+    if (episodeId === undefined || access !== 'granted') {
+      return;
+    }
+    let cancelled = false;
+    const pending = prefetched.current.get(episodeId) ?? api.startPlayback(episodeId);
+    prefetched.current.delete(episodeId);
+    pending.then(
+      (playback) => {
+        if (cancelled) {
+          return;
+        }
+        player.load({ url: playback.url, startAtSeconds: playback.resume_at_seconds });
+        setSettled({ visit, attempt, result: { state: 'ready', playback } });
+      },
+      (error: unknown) => {
+        if (!cancelled) {
+          setSettled({ visit, attempt, result: settle(error) });
+        }
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [api, player, episodeId, access, visit, attempt]);
+
+  // Fetch the next Episode's playback ahead, so swiping to it starts at once.
+  useEffect(() => {
+    if (nextId === undefined || prefetched.current.has(nextId)) {
+      return;
+    }
+    const pending = api.startPlayback(nextId);
+    // A failed prefetch is dropped, so reaching that item asks again.
+    pending.catch(() => prefetched.current.delete(nextId));
+    prefetched.current.set(nextId, pending);
+  }, [api, nextId]);
+
+  let current: EpisodePlayback = { state: 'loading' };
+  if (access === 'locked' || access === 'unavailable') {
+    current = { state: access };
+  } else if (settled && settled.visit === visit && settled.attempt === attempt) {
+    current = settled.result.state === 'failed' ? { state: 'failed', retry } : settled.result;
+  }
+  const ready = current.state === 'ready' ? current.playback : null;
+
+  // While the Episode is loaded: save progress, and hear when it ends.
+  useEffect(() => {
+    if (!ready || episodeId === undefined) {
+      return;
+    }
+    let lastSaved = ready.resume_at_seconds;
+    let ended = false;
+    const save = (completed: boolean) => {
+      const seconds = Math.floor(player.getPosition());
+      if (!completed && (ended || seconds === lastSaved)) {
+        return;
+      }
+      lastSaved = seconds;
+      api.saveProgress(episodeId, { position_seconds: seconds, completed }).catch(() => {});
+    };
+    progress.current = { save };
+
+    const stopTimeUpdates = player.onTimeUpdate((seconds) => {
+      if (Math.abs(seconds - lastSaved) >= PROGRESS_INTERVAL_SECONDS) {
+        save(false);
+      }
+    });
+    const stopEnd = player.onEnd(() => {
+      save(true);
+      ended = true;
+      latestOnEnd.current();
+    });
+    return () => {
+      stopTimeUpdates();
+      stopEnd();
+      // Leaving the item: stop it, and remember where the Viewer left it.
+      player.pause();
+      save(false);
+      progress.current = null;
+    };
+  }, [api, player, ready, episodeId]);
+
+  // Play while the feed is on screen and the Viewer hasn't paused.
+  useEffect(() => {
+    if (!ready) {
+      return;
+    }
+    if (playing) {
+      player.play();
+    } else {
+      player.pause();
+      progress.current?.save(false);
+    }
+  }, [player, ready, playing]);
+
+  return current;
+}

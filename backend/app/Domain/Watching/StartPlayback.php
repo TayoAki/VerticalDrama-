@@ -35,7 +35,8 @@ final readonly class StartPlayback
 
         // Granted means at least one Cut is ready.
         $playing = $access->cutToPlay($cut ?? $viewer->preferred_cut);
-        $expiresAt = now()->toImmutable()->addHours(self::URL_LIFETIME_HOURS);
+        // Whole seconds, so `expires_at` is exactly the expiry the URL is signed with.
+        $expiresAt = now()->toImmutable()->startOfSecond()->addHours(self::URL_LIFETIME_HOURS);
 
         return new Playback(
             url: $this->bunny->signedPlaylistUrl($playing->bunny_video_id, $expiresAt),

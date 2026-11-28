@@ -15,7 +15,9 @@ export function Root({ boundaries }: { boundaries?: Partial<Boundaries> }) {
       <ThemeProvider value={navigationTheme}>
         <StatusBar style="light" />
         <SessionProvider>
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+            <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
+          </Stack>
         </SessionProvider>
       </ThemeProvider>
     </AppProviders>

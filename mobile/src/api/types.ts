@@ -152,8 +152,12 @@ export type DiscoverResponse = { sections: DiscoverSection[] };
 /** GET /series/{slug} */
 export type SeriesResponse = { series: SeriesDetail; episodes: EpisodeSummary[] };
 
-/** POST /episodes/{id}/playback → 200 Playback | 402 PaywallResponse | 404 */
-export type PlaybackRequest = { cut: CutKind };
+/**
+ * POST /episodes/{id}/playback → 200 Playback | 402 PaywallResponse | 404.
+ * Without `cut`, the API plays the Viewer's preferred Cut (or the other one
+ * when it isn't ready).
+ */
+export type PlaybackRequest = { cut?: CutKind };
 export type Playback = {
   url: string;
   expires_at: Timestamp;

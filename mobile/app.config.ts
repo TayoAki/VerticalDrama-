@@ -56,7 +56,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   backgroundColor: '#000000',
   ios,
   android,
-  plugins: ['expo-router', 'expo-status-bar', 'expo-secure-store', 'expo-font', 'expo-asset'],
+  plugins: ['expo-router', 'expo-status-bar', 'expo-secure-store', 'expo-font', 'expo-asset', 'expo-video'],
   // Keeps extra.eas.projectId, which `eas init` writes to app.json.
   extra: { ...config.extra },
 });

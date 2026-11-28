@@ -1,6 +1,6 @@
 import { screen, userEvent } from '@testing-library/react-native';
 
-import { aSeriesDetail, anEpisode, createFakeApi } from './fakes';
+import { aFeedItem, aSeriesDetail, anEpisode, createFakeApi } from './fakes';
 import { renderApp } from './render';
 
 const missMalfoid = aSeriesDetail({
@@ -15,6 +15,9 @@ const missMalfoid = aSeriesDetail({
 
 function seriesApi() {
   return createFakeApi({
+    feed: [1, 2, 3].map((number) =>
+      aFeedItem({ episode: { id: 100 + number, number, title: `Episode ${number}` }, series: missMalfoid }),
+    ),
     series: [
       {
         series: missMalfoid,
@@ -79,7 +82,7 @@ describe('the Series page', () => {
 
     await user.press(await screen.findByRole('button', { name: 'EP 1 · Accident #1 · Play' }));
 
-    expect(await screen.findByRole('heading', { name: 'For You' })).toBeOnTheScreen();
+    expect(await screen.findByText('EP 1 of 3')).toBeOnTheScreen();
     expect(screen).toHavePathname('/');
     expect(screen).toHaveSearchParams({ from_episode: '101' });
   });

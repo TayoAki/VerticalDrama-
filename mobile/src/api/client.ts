@@ -1,6 +1,11 @@
 import type {
   DiscoverResponse,
+  FeedQuery,
+  FeedResponse,
   MeResponse,
+  Playback,
+  PlaybackRequest,
+  ProgressRequest,
   RegisterViewerRequest,
   RegisterViewerResponse,
   SeriesResponse,
@@ -61,6 +66,18 @@ export function createApiClient({ baseUrl, fetch: send = fetch }: { baseUrl: str
 
     getSeries: (token: string, slug: string) =>
       request<SeriesResponse>('GET', `/series/${encodeURIComponent(slug)}`, { token }),
+
+    getFeed: (token: string, { from_episode }: FeedQuery = {}) =>
+      request<FeedResponse>('GET', from_episode === undefined ? '/feed' : `/feed?from_episode=${from_episode}`, {
+        token,
+      }),
+
+    /** Rejects with an `ApiError` of status 402 (body: `PaywallResponse`) for a Locked episode. */
+    startPlayback: (token: string, episodeId: number, body: PlaybackRequest = {}) =>
+      request<Playback>('POST', `/episodes/${episodeId}/playback`, { token, body }),
+
+    saveProgress: (token: string, episodeId: number, body: ProgressRequest) =>
+      request<void>('PUT', `/episodes/${episodeId}/progress`, { token, body }),
   };
 }
 

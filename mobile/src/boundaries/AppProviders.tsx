@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 
 import { createApiClient, type ApiClient } from '@/api/client';
 
+import { createExpoVideoPlayer } from './expo-video-player';
 import type { Links } from './links';
 import type { Player } from './player';
 import type { Purchases } from './purchases';
@@ -28,9 +29,17 @@ function createDefaultApi(): ApiClient {
   return createApiClient({ baseUrl });
 }
 
+let appPlayer: Player | null = null;
+
+/** The app's one video player, created the first time it's needed. */
+function defaultPlayer(): Player {
+  appPlayer ??= createExpoVideoPlayer();
+  return appPlayer;
+}
+
 /**
  * Provides every boundary to the app: the real adapter unless `overrides`
- * supplies one. Purchases, player, push and links have no real adapter yet.
+ * supplies one. Purchases, push and links have no real adapter yet.
  */
 export function AppProviders({ overrides = {}, children }: { overrides?: Partial<Boundaries>; children: ReactNode }) {
   const boundaries = useMemo(
@@ -38,6 +47,7 @@ export function AppProviders({ overrides = {}, children }: { overrides?: Partial
       ...overrides,
       api: overrides.api ?? createDefaultApi(),
       storage: overrides.storage ?? secureStorage,
+      player: overrides.player ?? defaultPlayer(),
     }),
     [overrides],
   );

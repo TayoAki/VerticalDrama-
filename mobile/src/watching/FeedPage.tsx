@@ -1,0 +1,246 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useRouter } from 'expo-router';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import type { FeedItem } from '@/api/types';
+import { usePlayer } from '@/boundaries/AppProviders';
+import { LoadFailed } from '@/components/LoadStates';
+import { colors } from '@/theme';
+
+import type { EpisodePlayback } from './useEpisodePlayback';
+
+/**
+ * One full-screen page of the For You feed. The active page (the one with
+ * `playback`) shows the video; the others show the poster until the Viewer
+ * swipes to them, and are hidden from screen readers meanwhile.
+ */
+export function FeedPage({
+  item,
+  height,
+  playback,
+  paused,
+  onTogglePause,
+}: {
+  item: FeedItem;
+  height: number;
+  /** Null unless this is the active page. */
+  playback: EpisodePlayback | null;
+  paused: boolean;
+  onTogglePause: () => void;
+}) {
+  const { Surface } = usePlayer();
+  const state = playback?.state ?? (item.episode.access === 'granted' ? 'idle' : item.episode.access);
+
+  return (
+    <View style={[styles.page, { height }]} aria-hidden={playback === null}>
+      {item.poster_url ? (
+        <Image
+          source={{ uri: item.poster_url }}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+          blurRadius={state === 'locked' ? 24 : 0}
+          accessible={false}
+        />
+      ) : null}
+
+      {playback?.state === 'ready' ? (
+        <>
+          <Surface style={StyleSheet.absoluteFill} />
+          <Pressable
+            role="button"
+            accessibilityLabel={paused ? 'Play' : 'Pause'}
+            onPress={onTogglePause}
+            style={[StyleSheet.absoluteFill, styles.centred]}
+          >
+            {paused ? <Ionicons name="play" size={72} color={colors.text} style={styles.shadow} /> : null}
+          </Pressable>
+        </>
+      ) : null}
+      {state === 'loading' ? (
+        <View style={[StyleSheet.absoluteFill, styles.centred]}>
+          <ActivityIndicator color={colors.accent} accessibilityLabel="Loading" />
+        </View>
+      ) : null}
+      {state === 'locked' ? <LockedEpisode item={item} /> : null}
+      {state === 'unavailable' ? (
+        <View style={[StyleSheet.absoluteFill, styles.centred, styles.scrim]}>
+          <Text style={styles.notice}>This episode isn’t available right now.</Text>
+        </View>
+      ) : null}
+      {playback?.state === 'failed' ? (
+        <View style={[StyleSheet.absoluteFill, styles.scrim]}>
+          <LoadFailed
+            title="Can’t play this episode"
+            body="Check your connection and try again."
+            onRetry={playback.retry}
+          />
+        </View>
+      ) : null}
+
+      <EpisodeInfo item={item} />
+      <ActionRail item={item} />
+    </View>
+  );
+}
+
+/** Bottom left: Series title, "EP n of N", World and Trope (flow 2). */
+function EpisodeInfo({ item }: { item: FeedItem }) {
+  return (
+    <View style={styles.info} pointerEvents="none">
+      <Text style={styles.episodePill}>
+        EP {item.episode.number} of {item.episode_count}
+      </Text>
+      <Text style={styles.seriesTitle} numberOfLines={1}>
+        {item.series.title}
+      </Text>
+      <Text style={styles.meta} numberOfLines={1}>
+        {item.series.world} fan fiction · {item.series.trope_label}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * The right rail: like, save, the episode list and share. Tickets 04 and 07
+ * make them work; until then they show, disabled.
+ */
+function ActionRail({ item }: { item: FeedItem }) {
+  return (
+    <View style={styles.rail}>
+      <RailButton icon="heart" label={`Like, ${item.like_count} likes`} caption={String(item.like_count)} />
+      <RailButton icon="bookmark" label="Save to My List" caption="Save" />
+      <RailButton icon="albums" label={`${item.episode_count} episodes`} caption={`${item.episode_count} eps`} />
+      <RailButton icon="arrow-redo" label="Share" caption="Share" />
+    </View>
+  );
+}
+
+function RailButton({ icon, label, caption }: { icon: keyof typeof Ionicons.glyphMap; label: string; caption: string }) {
+  return (
+    <Pressable role="button" accessibilityLabel={label} disabled style={styles.railButton}>
+      <Ionicons name={icon} size={32} color={colors.text} style={styles.shadow} />
+      <Text style={styles.railCaption}>{caption}</Text>
+    </Pressable>
+  );
+}
+
+/** A Locked episode: the blurred poster and a way to Plus (the paywall itself is ticket 05). */
+function LockedEpisode({ item }: { item: FeedItem }) {
+  const router = useRouter();
+
+  return (
+    <View style={[StyleSheet.absoluteFill, styles.centred, styles.scrim]}>
+      <Ionicons name="lock-closed" size={40} color={colors.accent} />
+      <Text style={styles.lockedTitle}>EP {item.episode.number} · The story continues</Text>
+      <Text style={styles.notice}>Unlock the rest of {item.series.title} with Headcanon Plus.</Text>
+      <Pressable
+        role="button"
+        onPress={() =>
+          router.push({
+            pathname: '/paywall',
+            params: { series_id: String(item.series.id), episode_number: String(item.episode.number) },
+          })
+        }
+        style={({ pressed }) => [styles.unlock, pressed && styles.pressed]}
+      >
+        <Text style={styles.unlockLabel}>Unlock</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const textShadow = {
+  textShadowColor: 'rgba(0, 0, 0, 0.6)',
+  textShadowOffset: { width: 0, height: 1 },
+  textShadowRadius: 4,
+} as const;
+
+const styles = StyleSheet.create({
+  page: {
+    overflow: 'hidden',
+    backgroundColor: colors.background,
+  },
+  centred: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scrim: {
+    gap: 12,
+    padding: 32,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+  },
+  shadow: textShadow,
+  notice: {
+    color: colors.text,
+    fontSize: 16,
+    textAlign: 'center',
+    ...textShadow,
+  },
+  info: {
+    position: 'absolute',
+    left: 16,
+    right: 96,
+    bottom: 24,
+    gap: 6,
+  },
+  episodePill: {
+    alignSelf: 'flex-start',
+    overflow: 'hidden',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  seriesTitle: {
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: '800',
+    ...textShadow,
+  },
+  meta: {
+    color: colors.text,
+    fontSize: 14,
+    ...textShadow,
+  },
+  rail: {
+    position: 'absolute',
+    right: 12,
+    bottom: 24,
+    gap: 20,
+    alignItems: 'center',
+  },
+  railButton: {
+    alignItems: 'center',
+    gap: 2,
+  },
+  railCaption: {
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: '600',
+    ...textShadow,
+  },
+  lockedTitle: {
+    color: colors.text,
+    fontSize: 22,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  unlock: {
+    marginTop: 8,
+    paddingHorizontal: 40,
+    paddingVertical: 14,
+    borderRadius: 999,
+    backgroundColor: colors.accent,
+  },
+  pressed: {
+    opacity: 0.7,
+  },
+  unlockLabel: {
+    color: colors.onAccent,
+    fontSize: 17,
+    fontWeight: '800',
+  },
+});

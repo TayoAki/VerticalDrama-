@@ -1,19 +1,25 @@
+import type { ComponentType } from 'react';
+import type { StyleProp, ViewStyle } from 'react-native';
+
+/** A Cut's signed HLS playlist and where in it to start. */
+export type PlayerSource = { url: string; startAtSeconds: number };
+
 /**
- * Video playback (an expo-video wrapper). One active player at a time plays a
- * Cut's signed HLS URL. Not implemented yet: ticket 03 adds the adapter, its
- * fake and the view it renders into, and may refine this shape.
+ * Video playback. There is one player for the whole app, so only one Episode
+ * plays at a time; the feed loads the active item into it. The real adapter is
+ * `createExpoVideoPlayer` (expo-video); tests use `createFakePlayer`.
  */
 export type Player = {
-  load(source: { url: string; startAtSeconds: number }): void;
+  /** Replaces whatever is loaded with `source`, paused at `startAtSeconds`. */
+  load(source: PlayerSource): void;
   play(): void;
   pause(): void;
   /** The current position in seconds. */
   getPosition(): number;
-  /** Calls `listener` when the Episode ends. Returns an unsubscribe function. */
+  /** Calls `listener` with the position about once a second while playing. Returns an unsubscribe function. */
+  onTimeUpdate(listener: (seconds: number) => void): () => void;
+  /** Calls `listener` when the loaded video plays to its end. Returns an unsubscribe function. */
   onEnd(listener: () => void): () => void;
-  /**
-   * Calls `listener` once playback passes `atSeconds` (the Cliffhanger).
-   * Returns an unsubscribe function.
-   */
-  onReach(atSeconds: number, listener: () => void): () => void;
+  /** Shows the video. Mount one at a time: the active feed item's. */
+  Surface: ComponentType<{ style?: StyleProp<ViewStyle> }>;
 };

@@ -1,13 +1,14 @@
 import { screen, userEvent } from '@testing-library/react-native';
 
+import { aFeedItem, createFakeApi } from './fakes';
 import { renderApp } from './render';
 
 describe('the tab bar', () => {
   it('opens on For You and switches to Discover', async () => {
     const user = userEvent.setup();
-    await renderApp();
+    await renderApp({ api: createFakeApi({ feed: [aFeedItem({ episode: { number: 1 } })] }) });
 
-    expect(await screen.findByRole('heading', { name: 'For You' })).toBeOnTheScreen();
+    expect(await screen.findByText('EP 1 of 20')).toBeOnTheScreen();
 
     await user.press(screen.getByRole('button', { name: /Discover/ }));
 

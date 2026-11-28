@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useOfferSignIn } from '@/account/useOfferSignIn';
 import type { EpisodeSummary, SeriesDetail } from '@/api/types';
 import { usePurchases } from '@/boundaries/AppProviders';
 import type { PlusPackage } from '@/boundaries/purchases';
@@ -61,7 +62,8 @@ async function loadContext(api: ViewerApi, seriesId: number, episodeNumber: numb
  * Locked episode's frame blurred (`frame_url`, whose token opens that one
  * thumbnail only), or the Series poster when it has none.
  *
- * Buying it refreshes the Viewer's Plus and plays the Episode in For You.
+ * Buying it refreshes the Viewer's Plus and plays the Episode in For You,
+ * with the sign-in sheet over it the first time (flow 16).
  * Closing it goes back to where the Viewer came from, with no other offer.
  */
 export function PaywallScreen() {
@@ -160,6 +162,7 @@ function Offer({
   const router = useRouter();
   const purchases = usePurchases();
   const refreshPlus = useRefreshPlus();
+  const offerSignIn = useOfferSignIn();
   const restore = useRestorePurchases();
   const [step, setStep] = useState<Step>('idle');
   // Whichever the Viewer tried last has its message shown.
@@ -173,8 +176,10 @@ function Offer({
   const unlock = async () => {
     setStep('unlocking');
     try {
-      if (await refreshPlus()) {
+      const viewer = await refreshPlus();
+      if (viewer.has_plus) {
         watch();
+        offerSignIn(viewer);
         return;
       }
     } catch {

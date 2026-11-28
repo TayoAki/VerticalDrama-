@@ -2,7 +2,9 @@ import { screen, userEvent, waitFor } from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
 
 import type { EpisodeAccess, EpisodeSummary, FeedItem } from '@/api/types';
+import { createMemoryStorage, type Storage } from '@/boundaries/storage';
 
+import { createFakeAppleSignIn, type FakeAppleSignIn } from './fake-apple-sign-in';
 import { createFakePlayer } from './fake-player';
 import { createFakePurchases, createFakeRevenueCat } from './fake-purchases';
 import { aFeedItem, anEpisode, aSeriesCard, aSeriesDetail, createFakeApi } from './fakes';
@@ -60,13 +62,37 @@ async function swipeToPage(user: User, page: number) {
   });
 }
 
-/** Plays episode 7 and swipes into episode 8, the Paywall point. */
-async function reachThePaywallPoint(options: { priceString?: string } = {}) {
+/**
+ * The device's storage once Sign in with Apple has been offered after a
+ * purchase, for tests where that offer isn't the point.
+ */
+const signInOffered = () => createMemoryStorage({ sign_in_offered: 'true' });
+
+/**
+ * Plays episode 7 and swipes into episode 8, the Paywall point. Sign in with
+ * Apple was already offered after a purchase unless `storage` says otherwise.
+ */
+async function reachThePaywallPoint(
+  options: { priceString?: string; storage?: Storage; appleSignIn?: FakeAppleSignIn; signedIn?: boolean } = {},
+) {
   const { api, revenueCat } = missMalfoid([7, 8, 9]);
-  const purchases = createFakePurchases({ revenueCat, ...options });
+  const purchases = createFakePurchases({ revenueCat, priceString: options.priceString });
   const player = createFakePlayer();
   const user = userEvent.setup();
-  await renderApp({ api, purchases, player });
+  if (options.signedIn) {
+    const refresh = api.refreshPlus.getMockImplementation()!;
+    api.refreshPlus.mockImplementation(async (token) => {
+      const { viewer } = await refresh(token);
+      return { viewer: { ...viewer, signed_in: true } };
+    });
+  }
+  await renderApp({
+    api,
+    purchases,
+    player,
+    storage: options.storage ?? signInOffered(),
+    ...(options.appleSignIn ? { appleSignIn: options.appleSignIn } : {}),
+  });
   await waitFor(() => expect(player.isPlaying()).toBe(true));
 
   await swipeToPage(user, 1);
@@ -136,6 +162,46 @@ describe('the paywall', () => {
       purchases.purchase.mock.invocationCallOrder[0]!,
     );
     expect(screen.getAllByLabelText('For You feed', { includeHiddenElements: true })).toHaveLength(1);
+  });
+
+  it('offers Sign in with Apple once after the purchase, over episode 8, and Not now plays on', async () => {
+    const storage = createMemoryStorage();
+    const { player, user } = await reachThePaywallPoint({ storage });
+
+    await user.press(await screen.findByRole('button', { name: 'Unlock for $8.99 / week' }));
+
+    expect(await screen.findByRole('heading', { name: 'Keep Headcanon on every phone' })).toBeOnTheScreen();
+    expect(screen).toHavePathname('/sign-in');
+    expect(screen.getByRole('button', { name: 'Sign in with Apple' })).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Not now' }));
+
+    expect(await screen.findByText('EP 8 of 20')).toBeOnTheScreen();
+    await waitFor(() => expect(player.isPlaying()).toBe(true));
+    expect(await storage.getItem('sign_in_offered')).toBe('true');
+  });
+
+  it('doesn’t offer Sign in with Apple after a purchase once it has been offered', async () => {
+    const { user } = await reachThePaywallPoint({ storage: createMemoryStorage({ sign_in_offered: 'true' }) });
+
+    await user.press(await screen.findByRole('button', { name: 'Unlock for $8.99 / week' }));
+
+    expect(await screen.findByText('EP 8 of 20')).toBeOnTheScreen();
+    expect(screen).toHavePathname('/');
+    expect(screen.queryByRole('heading', { name: 'Keep Headcanon on every phone' })).not.toBeOnTheScreen();
+  });
+
+  it.each([
+    ['a phone without Sign in with Apple, such as an Android phone', { appleSignIn: createFakeAppleSignIn({ available: false }) }],
+    ['a Viewer already signed in', { signedIn: true }],
+  ] as const)('doesn’t offer Sign in with Apple after a purchase on %s', async (_, options) => {
+    const storage = createMemoryStorage();
+    const { user } = await reachThePaywallPoint({ storage, ...options });
+
+    await user.press(await screen.findByRole('button', { name: 'Unlock for $8.99 / week' }));
+
+    expect(await screen.findByText('EP 8 of 20')).toBeOnTheScreen();
+    expect(screen).toHavePathname('/');
+    expect(await storage.getItem('sign_in_offered')).toBeNull();
   });
 
   it.each([
@@ -262,7 +328,7 @@ describe('the paywall', () => {
     const purchases = createFakePurchases({ revenueCat });
     const player = createFakePlayer();
     const user = userEvent.setup();
-    await renderApp({ api, purchases, player, initialUrl: '/series/miss-malfoid' });
+    await renderApp({ api, purchases, player, storage: signInOffered(), initialUrl: '/series/miss-malfoid' });
 
     await user.press(await screen.findByRole('button', { name: 'EP 10 · Episode 10 · Locked' }));
     // Past the Paywall point, the heading names the Episode rather than the cliffhanger.

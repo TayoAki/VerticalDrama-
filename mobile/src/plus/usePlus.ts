@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Platform } from 'react-native';
 
+import type { Viewer } from '@/api/types';
 import { usePurchases } from '@/boundaries/AppProviders';
 import { useSession } from '@/session/SessionProvider';
 
@@ -15,16 +16,16 @@ export const STORE_SUBSCRIPTIONS_URL =
 
 /**
  * Asks the backend to pull the Viewer's Plus from RevenueCat (POST
- * /me/plus/refresh) and keeps the session's Viewer in step. Resolves with
- * whether the Viewer has Plus now.
+ * /me/plus/refresh) and keeps the session's Viewer in step. Resolves with the
+ * Viewer as it is now (`has_plus` says whether Plus unlocked).
  */
 export function useRefreshPlus() {
   const { api, setViewer } = useSession();
 
-  return useCallback(async () => {
+  return useCallback(async (): Promise<Viewer> => {
     const { viewer } = await api.refreshPlus();
     setViewer(viewer);
-    return viewer.has_plus;
+    return viewer;
   }, [api, setViewer]);
 }
 
@@ -55,7 +56,7 @@ export function useRestorePurchases() {
       } else if (!outcome.hasPlus) {
         setState('nothing');
       } else {
-        setState((await refreshPlus()) ? 'restored' : 'failed');
+        setState((await refreshPlus()).has_plus ? 'restored' : 'failed');
       }
     } catch {
       setState('failed');

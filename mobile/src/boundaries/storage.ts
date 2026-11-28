@@ -6,7 +6,8 @@ export type StorageKey =
   | 'viewer_token'
   | 'swipe_hint_seen'
   | 'deferred_link_checked'
-  | 'notification_primer_shown';
+  | 'notification_primer_shown'
+  | 'sign_in_offered';
 
 /** Small values that must survive relaunches. */
 export type Storage = {

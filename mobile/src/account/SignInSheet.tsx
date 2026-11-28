@@ -9,8 +9,9 @@ import { useAccount } from './useAccount';
 
 /**
  * The sign-in sheet (flow 16): one reassuring line and Apple's own button.
- * Watching never needs an account, so it opens only from Settings, and
- * closing Apple's sheet just leaves this one open.
+ * Watching never needs an account, so it opens from Settings, and once after
+ * a purchase (`useOfferSignIn`). Closing Apple's sheet just leaves this one
+ * open.
  */
 export function SignInSheet() {
   const router = useRouter();

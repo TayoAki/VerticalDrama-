@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Providers\AppleServiceProvider;
 use App\Providers\AppServiceProvider;
 use App\Providers\BunnyServiceProvider;

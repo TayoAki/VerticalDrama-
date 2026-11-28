@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Domain\Votes\DroppedEndings;
 use App\Jobs\SendEndingDropped;
 use Illuminate\Foundation\Inspiring;

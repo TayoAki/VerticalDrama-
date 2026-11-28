@@ -13,7 +13,6 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Laravel\Sanctum\HasApiTokens;
 
@@ -65,17 +64,5 @@ class Viewer extends Model implements AuthenticatableContract
     public function isSignedIn(): bool
     {
         return $this->apple_sub !== null;
-    }
-
-    /**
-     * The anonymous Viewers merged into this one after Sign in with Apple
-     * (they are soft-deleted). RevenueCat may still know a purchase by one of
-     * their ids, until a restore moves it to this Viewer's.
-     *
-     * @return HasMany<self, $this>
-     */
-    public function mergedViewers(): HasMany
-    {
-        return $this->hasMany(self::class, 'merged_into_id')->onlyTrashed();
     }
 }

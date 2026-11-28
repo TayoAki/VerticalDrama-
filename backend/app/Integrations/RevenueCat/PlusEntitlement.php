@@ -26,4 +26,13 @@ final readonly class PlusEntitlement
     {
         return new self(null, null, false, $asOf);
     }
+
+    /**
+     * Whether this Plus gives access for longer than another: it has an
+     * expiry, and the other has none or an earlier one.
+     */
+    public function lastsLongerThan(self $other): bool
+    {
+        return $this->expiresAt !== null && ($other->expiresAt === null || $this->expiresAt->isAfter($other->expiresAt));
+    }
 }

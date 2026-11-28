@@ -362,6 +362,99 @@ it('unlocks Locked episodes as soon as the purchase is reported, and locks them 
     $this->postJson("/api/v1/episodes/{$episode->id}/playback")->assertPaymentRequired();
 });
 
+/**
+ * The Viewer the fixture events are about signs in with Apple as an identity
+ * another Viewer is already linked to, so it merges into that one. Returns
+ * the Viewer that survives.
+ */
+function mergePlusViewerBySigningIn(): Viewer
+{
+    $survivor = Viewer::factory()->signedInWithApple()->create();
+    actingAsViewer(Viewer::query()->findOrFail(PLUS_VIEWER_ID));
+
+    test()->postJson('/api/v1/auth/apple', ['identity_token' => appleId()->tokenFor($survivor->apple_sub)])
+        ->assertOk()
+        ->assertJsonPath('viewer.id', $survivor->id);
+
+    return $survivor;
+}
+
+it('lets a refund or an expiry under an id Sign in with Apple merged end the Plus it gave the surviving Viewer', function (string $type, array $fields) {
+    // The anonymous phone bought Plus, then signed in as someone who already uses Headcanon.
+    revenueCat()->givePlus(PLUS_VIEWER_ID, expiresAt: now()->addWeek());
+    deliverRevenueCatEvent(revenueCatEvent('INITIAL_PURCHASE'))->assertOk();
+    $survivor = mergePlusViewerBySigningIn();
+    expect(plusOnMe($survivor)['has_plus'])->toBeTrue();
+
+    // RevenueCat still knows the purchase by the merged id, and now says it ended.
+    $this->travelTo('2026-12-02 09:00:00');
+    revenueCat()->givePlus(PLUS_VIEWER_ID, expiresAt: now()->subMinute(), willRenew: false);
+    deliverRevenueCatEvent(revenueCatEvent($type, overrides: [
+        ...$fields,
+        'event_timestamp_ms' => revenueCatMs('2026-12-02 09:00:00'),
+        'expiration_at_ms' => revenueCatMs('2026-12-02 08:59:00'),
+    ]))->assertOk();
+
+    expect(plusOnMe($survivor))->toBe([
+        'has_plus' => false,
+        'plus_expires_at' => '2026-12-02T08:59:00.000000Z',
+        'plus_will_renew' => false,
+    ]);
+})->with([
+    'a refund' => ['CANCELLATION', ['cancel_reason' => 'CUSTOMER_SUPPORT', 'price' => -8.99]],
+    'an expiry' => ['EXPIRATION', ['expiration_reason' => 'UNSUBSCRIBE', 'price' => 0]],
+]);
+
+it('follows a chain of merges to the Viewer that survives', function () {
+    revenueCat()->givePlus(PLUS_VIEWER_ID, expiresAt: now()->addWeek());
+    $middle = mergePlusViewerBySigningIn();
+    // The Viewer it merged into has since merged into another. The app can't
+    // do that today (only signed-in Viewers are merged into, and they stay
+    // signed in), so the second merge is set up by hand.
+    $survivor = Viewer::factory()->create();
+    $middle->forceFill(['merged_into_id' => $survivor->id, 'install_id' => "merged:{$middle->id}"])->save();
+    $middle->delete();
+
+    deliverRevenueCatEvent(revenueCatEvent('RENEWAL', overrides: ['expiration_at_ms' => revenueCatMs('2026-12-08 12:00:00')]))
+        ->assertOk();
+
+    expect(plusOnMe($survivor)['has_plus'])->toBeTrue();
+});
+
+it('keeps the surviving Viewer’s own longer Plus when a merged id’s Plus ends', function () {
+    revenueCat()->givePlus(PLUS_VIEWER_ID, expiresAt: now()->addWeek());
+    deliverRevenueCatEvent(revenueCatEvent('INITIAL_PURCHASE'))->assertOk();
+    $survivor = mergePlusViewerBySigningIn();
+    // The person also subscribed, for longer, as the Viewer that survived.
+    revenueCat()->givePlus($survivor->id, expiresAt: now()->addWeeks(2));
+
+    $this->travelTo('2026-12-02 09:00:00');
+    revenueCat()->givePlus(PLUS_VIEWER_ID, expiresAt: now()->subMinute(), willRenew: false);
+    deliverRevenueCatEvent(revenueCatEvent('EXPIRATION', overrides: [
+        'event_timestamp_ms' => revenueCatMs('2026-12-02 09:00:00'),
+        'expiration_at_ms' => revenueCatMs('2026-12-02 08:59:00'),
+    ]))->assertOk();
+
+    expect(plusOnMe($survivor))->toBe([
+        'has_plus' => true,
+        'plus_expires_at' => '2026-12-15T12:00:05.000000Z',
+        'plus_will_renew' => true,
+    ]);
+});
+
+it('asks RevenueCat to retry an event about a merged Viewer while its API can’t be reached', function () {
+    revenueCat()->givePlus(PLUS_VIEWER_ID, expiresAt: now()->addWeek());
+    $survivor = mergePlusViewerBySigningIn();
+    $renewal = revenueCatEvent('RENEWAL', overrides: ['expiration_at_ms' => revenueCatMs('2026-12-08 12:00:00')]);
+    revenueCat()->goDown();
+
+    deliverRevenueCatEvent($renewal)->assertServiceUnavailable();
+
+    revenueCat()->comeBackUp();
+    deliverRevenueCatEvent($renewal)->assertOk();
+    expect(plusOnMe($survivor)['has_plus'])->toBeTrue();
+});
+
 it('doesn’t log RevenueCat’s test events', function () {
     deliverRevenueCatEvent(revenueCatEvent('TEST', 'a-test-user'))->assertOk();
 

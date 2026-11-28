@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Viewers;
 
+use App\Domain\Plus\MirrorPlus;
 use App\Domain\Plus\RefreshPlus;
 use App\Integrations\RevenueCat\RevenueCatUnavailable;
 use App\Models\Viewer;
@@ -16,19 +17,20 @@ use Illuminate\Support\Facades\DB;
  * and takes over every row the anonymous one had (`ViewerTable::all()`):
  * where both have a row for the same thing (an Episode's progress, a Vote's
  * Ballot, a saved Series), one row stays, as `ViewerTable` says. Then the
- * anonymous Viewer is soft-deleted, with its install id freed and its tokens
- * revoked.
+ * anonymous Viewer is soft-deleted, with its install id freed, its tokens
+ * revoked and `merged_into_id` pointing at the survivor.
  *
  * Plus: each Viewer's mirror is RevenueCat's word about its own App User ID
  * (ADR 0003), and RevenueCat keeps a purchase under the id that made it until
  * a restore moves it. Now that both ids are one person, the survivor keeps
- * whichever Plus lasts longer, then asks RevenueCat about both (`RefreshPlus`
- * reads every merged id). If RevenueCat can't answer, the longer mirror stands
- * until the next refresh or webhook.
+ * whichever Plus lasts longer (`MirrorPlus::keepLonger()`), then asks
+ * RevenueCat about both (`RefreshPlus` reads every merged id). If RevenueCat
+ * can't answer, the longer mirror stands until the next refresh or webhook.
+ * Later webhooks about the merged id reach the survivor (`RecordPlusEvent`).
  */
 final readonly class MergeViewers
 {
-    public function __construct(private RefreshPlus $refreshPlus) {}
+    public function __construct(private MirrorPlus $mirrorPlus, private RefreshPlus $refreshPlus) {}
 
     public function __invoke(Viewer $merged, Viewer $into): Viewer
     {
@@ -36,7 +38,7 @@ final readonly class MergeViewers
             foreach (ViewerTable::all() as $table) {
                 self::moveRows($table, $merged, $into);
             }
-            self::keepLongerPlus($merged, $into);
+            $this->mirrorPlus->keepLonger($into, MirrorPlus::mirroredOn($merged));
 
             $merged->tokens()->delete();
             $merged->forceFill([
@@ -76,20 +78,5 @@ final readonly class MergeViewers
         }
 
         $rows($from)->update(['viewer_id' => $into->id]);
-    }
-
-    private static function keepLongerPlus(Viewer $merged, Viewer $into): void
-    {
-        if ($merged->plus_expires_at === null
-            || ($into->plus_expires_at !== null && ! $merged->plus_expires_at->isAfter($into->plus_expires_at))) {
-            return;
-        }
-
-        $into->forceFill([
-            'plus_expires_at' => $merged->plus_expires_at,
-            'plus_product_id' => $merged->plus_product_id,
-            'plus_will_renew' => $merged->plus_will_renew,
-            'plus_synced_at' => $merged->plus_synced_at,
-        ])->save();
     }
 }

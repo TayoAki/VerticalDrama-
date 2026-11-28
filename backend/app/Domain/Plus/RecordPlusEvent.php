@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Plus;
 
+use App\Domain\Viewers\MergeChain;
 use App\Integrations\RevenueCat\PlusEntitlement;
 use App\Integrations\RevenueCat\RevenueCatUnavailable;
 use App\Integrations\RevenueCat\WebhookEvent;
@@ -36,6 +37,11 @@ use Illuminate\Support\Str;
  * The event is about every Viewer whose UUID is among the customer's App User
  * IDs (the last-seen one, its aliases and the original one), so a purchase made
  * while RevenueCat knew the customer by an anonymous id still finds its Viewer.
+ * An id whose Viewer Sign in with Apple merged into another stands for the
+ * Viewer it merged into (`MergeChain::survivorOf()`). Such a Viewer has several
+ * App User IDs, and the event is about only one of them, so it is refreshed
+ * from RevenueCat's REST API (`RefreshPlus`, which keeps the longest Plus of
+ * them all) rather than mirrored from the event.
  *
  * A TRANSFER (a restore on a new install moving the purchase to that install's
  * Viewer) names the App User IDs on each side but carries no expiry, so every
@@ -50,7 +56,7 @@ final class RecordPlusEvent
     ) {}
 
     /**
-     * @throws RevenueCatUnavailable when a TRANSFER can't be refreshed; nothing is recorded, so RevenueCat's retry is handled afresh
+     * @throws RevenueCatUnavailable when a Viewer can't be refreshed; nothing is recorded, so RevenueCat's retry is handled afresh
      */
     public function __invoke(WebhookEvent $event): void
     {
@@ -85,15 +91,22 @@ final class RecordPlusEvent
             }
 
             $plus = in_array($this->plusEntitlementId, $event->entitlementIds, true) ? self::plusAfter($event) : null;
-            if ($plus !== null) {
-                $viewers->each(fn (Viewer $viewer) => ($this->mirrorPlus)($viewer, $plus));
+            if ($plus === null) {
+                return;
+            }
+
+            foreach ($viewers as $viewer) {
+                MergeChain::idsMergedInto($viewer) === []
+                    ? ($this->mirrorPlus)($viewer, $plus)
+                    : ($this->refreshPlus)($viewer);
             }
         });
     }
 
     /**
-     * The Viewers among these App User IDs, in their order. RevenueCat's
-     * anonymous ids (`$RCAnonymousID:…`) are never Viewers.
+     * The Viewers these App User IDs stand for now, in their order, each once.
+     * RevenueCat's anonymous ids (`$RCAnonymousID:…`) are never Viewers, and a
+     * deleted account is no one.
      *
      * @param  list<string>  $appUserIds
      * @return Collection<int, Viewer>
@@ -101,9 +114,13 @@ final class RecordPlusEvent
     private function viewers(array $appUserIds): Collection
     {
         $uuids = array_values(array_filter($appUserIds, fn (string $id) => Str::isUuid($id)));
-        $viewers = Viewer::query()->whereKey($uuids)->get()->keyBy('id');
+        $viewers = Viewer::withTrashed()->whereKey($uuids)->get()->keyBy('id');
 
-        return collect($uuids)->map(fn (string $id) => $viewers->get($id))->filter()->values();
+        return collect($uuids)
+            ->map(fn (string $id) => $viewers->has($id) ? MergeChain::survivorOf($viewers->get($id)) : null)
+            ->filter()
+            ->unique('id')
+            ->values();
     }
 
     /** What the event says Plus is now, or null if it doesn't change it. */

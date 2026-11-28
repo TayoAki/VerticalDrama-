@@ -9,7 +9,7 @@ use Carbon\CarbonInterface;
 
 /**
  * An in-memory RevenueCat project for tests. Customers have no Plus until
- * `givePlus()`; `goDown()` makes every later lookup fail.
+ * `givePlus()`; `goDown()` makes every later lookup fail, until `comeBackUp()`.
  */
 final class FakeRevenueCat implements RevenueCat
 {
@@ -35,6 +35,12 @@ final class FakeRevenueCat implements RevenueCat
     public function goDown(): void
     {
         $this->down = true;
+    }
+
+    /** Ends an outage `goDown()` started. */
+    public function comeBackUp(): void
+    {
+        $this->down = false;
     }
 
     public function plusFor(string $appUserId): PlusEntitlement

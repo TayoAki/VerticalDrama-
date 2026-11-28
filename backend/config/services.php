@@ -37,6 +37,11 @@ return [
         'token_key' => env('BUNNY_STREAM_TOKEN_KEY'),
     ],
 
+    // Meta ads attribution. The web landing page loads the Pixel only when it's set.
+    'meta' => [
+        'pixel_id' => env('META_PIXEL_ID'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

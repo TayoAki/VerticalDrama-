@@ -21,4 +21,22 @@ return [
     */
     'cut_uploads_disk' => env('CUT_UPLOADS_DISK', 'local'),
 
+    /*
+    | How Headcanon links (/s/{slug}/e/{number}) reach the app: the files iOS
+    | and Android check before opening them in the app, and the store pages the
+    | web landing page sends people to when the app isn't installed. The store
+    | ids default to mobile/app.config.ts's com.headcanon.app.
+    */
+    'app_links' => [
+        'apple_team_id' => env('APPLE_TEAM_ID'),
+        'ios_bundle_id' => env('IOS_BUNDLE_ID') ?: 'com.headcanon.app',
+        'android_package' => env('ANDROID_PACKAGE') ?: 'com.headcanon.app',
+        // Comma-separated, as Play Console and `eas credentials` show them.
+        'android_sha256_cert_fingerprints' => env('ANDROID_SHA256_CERT_FINGERPRINTS', ''),
+        // The app's custom URL scheme (`scheme` in mobile/app.config.ts).
+        'scheme' => 'headcanon',
+        'app_store_url' => env('APP_STORE_URL'),
+        'play_store_url' => env('PLAY_STORE_URL'),
+    ],
+
 ];

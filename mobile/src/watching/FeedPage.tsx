@@ -9,6 +9,7 @@ import { colors } from '@/theme';
 
 import { CutToggle } from './CutToggle';
 import type { EpisodePlayback } from './useEpisodePlayback';
+import { VoteCard } from './VoteCard';
 
 /**
  * One full-screen page of the For You feed. The active page (the one with
@@ -21,6 +22,7 @@ export function FeedPage({
   playback,
   paused,
   onTogglePause,
+  onVoteHold,
 }: {
   item: FeedItem;
   height: number;
@@ -28,6 +30,8 @@ export function FeedPage({
   playback: EpisodePlayback | null;
   paused: boolean;
   onTogglePause: () => void;
+  /** Told whether the vote card is holding playback for a Ballot. */
+  onVoteHold: (holding: boolean) => void;
 }) {
   const { Surface } = usePlayer();
   const state = playback?.state ?? (item.episode.access === 'granted' ? 'idle' : item.episode.access);
@@ -85,6 +89,13 @@ export function FeedPage({
 
       <EpisodeInfo item={item} />
       <ActionRail item={item} />
+      {playback?.state === 'ready' && item.has_vote ? (
+        <VoteCard
+          episodeId={item.episode.id}
+          cliffhangerAtSeconds={playback.playback.cliffhanger_at_seconds}
+          onHold={onVoteHold}
+        />
+      ) : null}
     </View>
   );
 }

@@ -3,7 +3,8 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { createApiClient, type ApiClient } from '@/api/client';
 
 import { createExpoVideoPlayer } from './expo-video-player';
-import type { Links } from './links';
+import { noDeferredLinks, type Links } from './links';
+import { metaDeferredLinks } from './meta-deferred-links';
 import type { Player } from './player';
 import type { Purchases } from './purchases';
 import type { Push } from './push';
@@ -37,9 +38,14 @@ function defaultPlayer(): Player {
   return appPlayer;
 }
 
+/** Meta's deferred app link when the build has a Facebook App ID, else none. */
+function defaultLinks(): Links {
+  return process.env.EXPO_PUBLIC_FACEBOOK_APP_ID ? metaDeferredLinks : noDeferredLinks;
+}
+
 /**
  * Provides every boundary to the app: the real adapter unless `overrides`
- * supplies one. Purchases, push and links have no real adapter yet.
+ * supplies one. Purchases and push have no real adapter yet.
  */
 export function AppProviders({ overrides = {}, children }: { overrides?: Partial<Boundaries>; children: ReactNode }) {
   const boundaries = useMemo(
@@ -48,6 +54,7 @@ export function AppProviders({ overrides = {}, children }: { overrides?: Partial
       api: overrides.api ?? createDefaultApi(),
       storage: overrides.storage ?? secureStorage,
       player: overrides.player ?? defaultPlayer(),
+      links: overrides.links ?? defaultLinks(),
     }),
     [overrides],
   );

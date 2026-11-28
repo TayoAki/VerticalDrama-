@@ -497,6 +497,8 @@ if [[ -n "$EXPO_PUBLIC_FACEBOOK_APP_ID" ]]; then
   in_mobile_env ask_required ask EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN "Client token:"
   step "App settings → Basic → Add platform: iOS and Android, with the ids above."
   note "  These labels aren't checked against Meta's current dashboard."
+  warn "With an App ID, builds collect the advertiser id and app events for Meta."
+  note "  Declare both in App Store privacy details and Play's Data safety form."
 else
   EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN=""
 fi

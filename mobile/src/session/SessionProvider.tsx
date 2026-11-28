@@ -97,7 +97,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 
-function useSessionContext(): Session {
+export function useSession(): Session {
   const session = useContext(SessionContext);
   if (!session) {
     throw new Error('Render inside <SessionProvider>.');
@@ -105,10 +105,8 @@ function useSessionContext(): Session {
   return session;
 }
 
-export const useSession = () => useSessionContext();
-
 /** The API as the current Viewer; see `createViewerApi`. */
-export const useViewerApi = () => useSessionContext().api;
+export const useViewerApi = () => useSession().api;
 
 function LaunchFailed({ onRetry }: { onRetry: () => void }) {
   return (

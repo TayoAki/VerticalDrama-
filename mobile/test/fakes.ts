@@ -55,5 +55,3 @@ export function createFakeApi() {
     }),
   } satisfies ApiClient;
 }
-
-export type FakeApi = ReturnType<typeof createFakeApi>;

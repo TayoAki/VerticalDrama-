@@ -1,0 +1,12 @@
+{
+  "data": {
+    "XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX": { "status": "ok" },
+    "ZZZZZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZZZZZZZZZ": {
+      "status": "error",
+      "message": "The recipient device is not registered with FCM.",
+      "details": {
+        "error": "DeviceNotRegistered"
+      }
+    }
+  }
+}

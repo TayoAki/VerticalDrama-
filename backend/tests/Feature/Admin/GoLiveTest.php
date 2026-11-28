@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Filament\Resources\Series\Pages\EditSeries;
-use App\Integrations\Expo\PushMessage;
 use App\Models\PushToken;
 use App\Models\Reminder;
 use App\Models\Series;
@@ -35,14 +34,6 @@ function viewerWithReminder(string ...$tokens): Viewer
     return $viewer;
 }
 
-function goLiveInTheCms(Series $series): void
-{
-    Livewire::test(EditSeries::class, ['record' => $series->getRouteKey()])
-        ->fillForm(['status' => 'live', 'adult_characters_confirmed' => true])
-        ->call('save')
-        ->assertHasNoFormErrors();
-}
-
 it('pushes “is Live” to every device of every Viewer with a Reminder when Staff publish the Series', function () {
     viewerWithReminder('ExponentPushToken[phone-a]', 'ExponentPushToken[tablet-a]');
     viewerWithReminder('ExponentPushToken[phone-b]');
@@ -58,6 +49,20 @@ it('pushes “is Live” to every device of every Viewer with a Reminder when St
         ->and($push[0]->body)->toBe('Episode 1 is ready. Tap to start watching.')
         // The app opens /series/{slug} when it's tapped.
         ->and($push[0]->data)->toBe(['series_slug' => 'family-business']);
+});
+
+it('stops pushing to a device Expo says is gone, at once or in its receipt', function () {
+    $viewer = viewerWithReminder('ExponentPushToken[uninstalled]', 'ExponentPushToken[turned-off]', 'ExponentPushToken[phone]');
+    $theDuelist = Series::factory()->comingSoon()->create();
+    Reminder::query()->create(['viewer_id' => $viewer->id, 'series_id' => $theDuelist->id]);
+    expoPush()->uninstall('ExponentPushToken[uninstalled]');
+    expoPush()->uninstallBeforeDelivery('ExponentPushToken[turned-off]');
+
+    goLiveInTheCms($this->series);
+    expect(pushedTokens())->toBe(['ExponentPushToken[phone]', 'ExponentPushToken[turned-off]']);
+
+    goLiveInTheCms($theDuelist);
+    expect(pushedTokens())->toBe(['ExponentPushToken[phone]', 'ExponentPushToken[phone]', 'ExponentPushToken[turned-off]']);
 });
 
 it('pushes once: saving the Series again while it is Live sends nothing more', function () {
@@ -98,13 +103,3 @@ it('uses each Reminder up: once the Series is Live the Viewer is no longer remin
 
     expect(pushedTokens())->toBe(['ExponentPushToken[phone-a]']);
 });
-
-/**
- * The token of every push sent so far, one entry per push, sorted.
- *
- * @return list<string>
- */
-function pushedTokens(): array
-{
-    return collect(expoPush()->sent())->map(fn (PushMessage $message) => $message->to)->sort()->values()->all();
-}

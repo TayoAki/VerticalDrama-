@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $closed_at
  * @property int|null $winning_option_id
  * @property int|null $resolved_by_episode_id
+ * @property CarbonImmutable|null $voters_notified_at when its voters were told "Your ending dropped"
  * @property-read Episode $episode
  * @property-read Collection<int, Option> $options
  * @property-read Option|null $winningOption
@@ -41,6 +42,7 @@ class Vote extends Model
         return [
             'closes_at' => 'immutable_datetime',
             'closed_at' => 'immutable_datetime',
+            'voters_notified_at' => 'immutable_datetime',
         ];
     }
 

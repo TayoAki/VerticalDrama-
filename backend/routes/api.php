@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\EpisodeVoteController;
 use App\Http\Controllers\Api\V1\FeedController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\PlaybackController;
+use App\Http\Controllers\Api\V1\PushTokenController;
 use App\Http\Controllers\Api\V1\RefreshPlusController;
 use App\Http\Controllers\Api\V1\ReminderController;
 use App\Http\Controllers\Api\V1\RevenueCatWebhookController;
@@ -40,5 +41,7 @@ Route::prefix('v1')->group(function () {
 
         Route::put('series/{series}/reminder', [ReminderController::class, 'update']);
         Route::delete('series/{series}/reminder', [ReminderController::class, 'destroy']);
+        Route::put('push-tokens', [PushTokenController::class, 'update']);
+        Route::delete('push-tokens/{token}', [PushTokenController::class, 'destroy']);
     });
 });

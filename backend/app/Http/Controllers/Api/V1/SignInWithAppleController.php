@@ -25,7 +25,7 @@ final class SignInWithAppleController extends Controller
     public function __invoke(SignInWithAppleRequest $request, #[CurrentUser('sanctum')] Viewer $viewer, SignInWithApple $signIn): JsonResponse
     {
         try {
-            $registration = $signIn($viewer, $request->identityToken());
+            $registration = $signIn($viewer, $request->identityToken(), $request->authorizationCode());
         } catch (InvalidIdentityToken) {
             // Not a 401, which tells the app its own token was refused.
             throw ValidationException::withMessages(['identity_token' => 'Sign in with Apple didn’t work. Try again.']);

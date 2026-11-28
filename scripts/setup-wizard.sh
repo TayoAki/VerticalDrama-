@@ -472,6 +472,31 @@ if [[ "$APP_STORE_URL" =~ ^[0-9]+$ ]]; then
   APP_STORE_URL="https://apps.apple.com/app/id$APP_STORE_URL"
 fi
 write_env APP_STORE_URL "$APP_STORE_URL"
+say "Deleting an account revokes its Sign in with Apple, as Apple asks. That"
+say "needs a Sign in with Apple key (optional; without it, deletion skips it)."
+open_url "https://developer.apple.com/account/resources/authkeys/list"
+step "Keys → + → name it Headcanon Sign in with Apple, tick Sign in with Apple,"
+note "  Configure → primary App ID $IOS_BUNDLE_ID → Save → Continue → Register."
+step "Download the .p8 (only once) and copy the Key ID."
+ask APPLE_SIGN_IN_KEY_ID "Key ID (Enter to skip):"
+APPLE_SIGN_IN_PRIVATE_KEY=""
+if [[ -n "$APPLE_SIGN_IN_KEY_ID" ]]; then
+  expect "$APPLE_SIGN_IN_KEY_ID" '^[A-Z0-9]{10}$' "10 letters and digits"
+  while :; do
+    ask_required ask APPLE_SIGN_IN_KEY_FILE "Path to the downloaded AuthKey_$APPLE_SIGN_IN_KEY_ID.p8:"
+    APPLE_SIGN_IN_KEY_FILE="${APPLE_SIGN_IN_KEY_FILE/#\~/$HOME}"
+    if [[ -f "$APPLE_SIGN_IN_KEY_FILE" ]] && grep -q 'BEGIN PRIVATE KEY' "$APPLE_SIGN_IN_KEY_FILE"; then
+      break
+    fi
+    warn "That isn't a .p8 key file."
+  done
+  # One line, with \n for each line break: the backend turns them back.
+  APPLE_SIGN_IN_PRIVATE_KEY="$(awk 'NF { printf "%s\\n", $0 }' "$APPLE_SIGN_IN_KEY_FILE")"
+else
+  SKIPPED+=("APPLE_SIGN_IN_KEY_ID and APPLE_SIGN_IN_PRIVATE_KEY: deleting an account won't revoke Sign in with Apple")
+fi
+write_env APPLE_SIGN_IN_KEY_ID "$APPLE_SIGN_IN_KEY_ID"
+write_env APPLE_SIGN_IN_PRIVATE_KEY "$APPLE_SIGN_IN_PRIVATE_KEY"
 pause
 
 # ── 5. Google Play ────────────────────────────────────────────────────────

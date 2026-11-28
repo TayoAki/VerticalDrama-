@@ -15,8 +15,7 @@ final class SignInWithAppleRequest extends FormRequest
     {
         return [
             'identity_token' => ['required', 'string', 'max:8192'],
-            // Accepted as the contract allows, but unused: nothing exchanges it
-            // with Apple yet (see ticket 10's Comments on token revocation).
+            // Exchanged for a refresh token, which deleting the account revokes.
             'authorization_code' => ['sometimes', 'nullable', 'string', 'max:2048'],
         ];
     }
@@ -24,5 +23,10 @@ final class SignInWithAppleRequest extends FormRequest
     public function identityToken(): string
     {
         return $this->string('identity_token')->toString();
+    }
+
+    public function authorizationCode(): ?string
+    {
+        return $this->filled('authorization_code') ? $this->string('authorization_code')->toString() : null;
     }
 }

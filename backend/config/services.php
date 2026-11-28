@@ -53,6 +53,13 @@ return [
         'access_token' => env('EXPO_ACCESS_TOKEN'),
     ],
 
+    // Sign in with Apple's key, for revoking a deleted account's sign-in through
+    // Apple's REST API (with APPLE_TEAM_ID). Optional; see backend/.env.example.
+    'apple' => [
+        'sign_in_key_id' => env('APPLE_SIGN_IN_KEY_ID'),
+        'sign_in_private_key' => env('APPLE_SIGN_IN_PRIVATE_KEY'),
+    ],
+
     // Meta ads attribution. The web landing page loads the Pixel only when it's set.
     'meta' => [
         'pixel_id' => env('META_PIXEL_ID'),

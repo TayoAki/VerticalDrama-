@@ -11,6 +11,7 @@ use Firebase\JWT\JWT;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
 use stdClass;
@@ -26,12 +27,27 @@ use UnexpectedValueException;
  * The keys are cached for a day. A token signed with a key that isn't in the
  * cache (Apple rotated its keys) fetches them again, at most every few
  * minutes, so made-up key ids can't make every request call Apple.
+ *
+ * With the Sign in with Apple key (Team ID, key id and the .p8), it also
+ * exchanges authorization codes for refresh tokens and revokes them, through
+ * Apple's REST API. Each request carries a client secret: a short-lived JWT
+ * signed with that key (ES256).
+ * https://developer.apple.com/documentation/signinwithapplerestapi/generate-and-validate-tokens
+ * https://developer.apple.com/documentation/signinwithapplerestapi/revoke-tokens
+ * https://developer.apple.com/documentation/accountorganizationaldatasharing/creating-a-client-secret
  */
 final readonly class HttpAppleId implements AppleId
 {
     public const string ISSUER = 'https://appleid.apple.com';
 
     public const string KEYS_URL = 'https://appleid.apple.com/auth/keys';
+
+    public const string TOKEN_URL = 'https://appleid.apple.com/auth/token';
+
+    public const string REVOKE_URL = 'https://appleid.apple.com/auth/revoke';
+
+    /** A client secret lasts five minutes: each one signs a single request (Apple allows up to six months). */
+    private const int CLIENT_SECRET_SECONDS = 300;
 
     private const string CACHE_KEY = 'apple-id:keys';
 
@@ -42,10 +58,84 @@ final readonly class HttpAppleId implements AppleId
     private const int TIMEOUT_SECONDS = 10;
 
     public function __construct(
-        /** The iOS bundle id: the `aud` of every token Apple issues to the app. */
+        /** The iOS bundle id: the `aud` of every token Apple issues to the app, and its REST API client id. */
         private string $audience,
         private Cache $cache,
+        /** The Sign in with Apple key, for the REST API; all three, or none. */
+        private ?string $teamId = null,
+        private ?string $keyId = null,
+        private ?string $privateKey = null,
     ) {}
+
+    public function refreshToken(string $authorizationCode): ?string
+    {
+        $clientSecret = $this->clientSecret();
+        if ($clientSecret === null) {
+            return null;
+        }
+
+        $refreshToken = $this->post(self::TOKEN_URL, [
+            'client_id' => $this->audience,
+            'client_secret' => $clientSecret,
+            'code' => $authorizationCode,
+            'grant_type' => 'authorization_code',
+        ])->json('refresh_token');
+
+        return is_string($refreshToken) && $refreshToken !== ''
+            ? $refreshToken
+            : throw new AppleIdUnavailable('Apple’s answer had no refresh token.');
+    }
+
+    public function revoke(string $refreshToken): void
+    {
+        $clientSecret = $this->clientSecret();
+        if ($clientSecret === null) {
+            return;
+        }
+
+        $this->post(self::REVOKE_URL, [
+            'client_id' => $this->audience,
+            'client_secret' => $clientSecret,
+            'token' => $refreshToken,
+            'token_type_hint' => 'refresh_token',
+        ]);
+    }
+
+    /**
+     * A client secret for the REST API, or null without the Sign in with
+     * Apple key. The key may come on one line with `\n` for its line breaks,
+     * as an env value often does.
+     */
+    private function clientSecret(): ?string
+    {
+        if (blank($this->teamId) || blank($this->keyId) || blank($this->privateKey)) {
+            return null;
+        }
+
+        $now = CarbonImmutable::now()->getTimestamp();
+
+        return JWT::encode([
+            'iss' => $this->teamId,
+            'iat' => $now,
+            'exp' => $now + self::CLIENT_SECRET_SECONDS,
+            'aud' => self::ISSUER,
+            'sub' => $this->audience,
+        ], str_replace('\n', "\n", $this->privateKey), 'ES256', $this->keyId);
+    }
+
+    /**
+     * @param  array<string, string>  $form
+     *
+     * @throws AppleIdUnavailable
+     */
+    private function post(string $url, array $form): Response
+    {
+        try {
+            return Http::asForm()->acceptJson()->timeout(self::TIMEOUT_SECONDS)->post($url, $form)->throw();
+        } catch (ConnectionException|RequestException $exception) {
+            throw new AppleIdUnavailable($exception->getMessage(), previous: $exception);
+        }
+    }
 
     public function verify(string $identityToken): AppleIdentity
     {

@@ -23,6 +23,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string $id
  * @property string $install_id
  * @property string|null $apple_sub
+ * @property string|null $apple_refresh_token Apple's refresh token, encrypted at rest
  * @property string|null $merged_into_id
  * @property string|null $email
  * @property CutKind $preferred_cut
@@ -43,6 +44,8 @@ class Viewer extends Model implements AuthenticatableContract
         'plus_will_renew' => false,
     ];
 
+    protected $hidden = ['apple_refresh_token'];
+
     protected function casts(): array
     {
         return [
@@ -50,6 +53,7 @@ class Viewer extends Model implements AuthenticatableContract
             'plus_expires_at' => 'immutable_datetime',
             'plus_will_renew' => 'boolean',
             'plus_synced_at' => 'immutable_datetime',
+            'apple_refresh_token' => 'encrypted',
         ];
     }
 

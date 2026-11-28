@@ -169,7 +169,9 @@ How the backend reads the webhook (`RecordPlusEvent`):
 7. **`APP_STORE_URL`**: `https://apps.apple.com/app/id{Apple ID}`, where the Apple ID is the number under your app → App Information.
 8. **URLs for App Store Connect**: the Support URL is `{APP_URL}/support` and the Privacy Policy URL is `{APP_URL}/privacy` (the app's Help row and paywall open the same pages). **The text of `/terms` and `/privacy` is a marked placeholder** (`backend/resources/views/legal/`): have it reviewed, fill in every [bracketed] part and remove the placeholder notice (`:placeholder="true"`) before submitting.
 
-Sign in with Apple needs no key or variable of its own: the backend checks identity tokens against Apple's public keys (`https://appleid.apple.com/auth/keys`, cached for a day) with `IOS_BUNDLE_ID` as the audience. It doesn't yet revoke a deleted account's Apple tokens through Apple's REST API, which Apple's account-deletion guidance asks for; that needs a Sign in with Apple key (.p8) and is a follow-up (ticket 10's Comments).
+Signing in needs no key of its own: the backend checks identity tokens against Apple's public keys (`https://appleid.apple.com/auth/keys`, cached for a day) with `IOS_BUNDLE_ID` as the audience.
+
+9. **Sign in with Apple key** (`APPLE_SIGN_IN_KEY_ID`, `APPLE_SIGN_IN_PRIVATE_KEY`), so that deleting an account revokes its Sign in with Apple, as Apple's account-deletion guidance asks: Certificates, IDs & Profiles → Keys → **+** → tick **Sign in with Apple** → Configure → the primary App ID `IOS_BUNDLE_ID` → Register. Copy the Key ID and download the `.p8` (it can only be downloaded once). Put the file's contents in `APPLE_SIGN_IN_PRIVATE_KEY` on one line, with `\n` for each line break (wizard stage 4 does this). With the key and `APPLE_TEAM_ID`, `POST /auth/apple` exchanges the app's `authorization_code` at Apple's `/auth/token` for a refresh token, stored encrypted with `APP_KEY` (`viewers.apple_refresh_token`), and `DELETE /me` sends it to `/auth/revoke`. Each request is signed with a five-minute client secret (an ES256 JWT from the key). Without the key, both steps are skipped; if Apple refuses or is down, sign-in and deletion go ahead and the backend logs a warning. Rotating `APP_KEY` makes stored refresh tokens unreadable, so keep it.
 
 App Review will look for: a paywall that states the price and that it renews weekly, Terms and Privacy links, Restore purchases, and in-app account deletion for signed-in Viewers (ADR 0005).
 
@@ -321,6 +323,7 @@ Every variable in `backend/.env.example` and `mobile/.env.example`, and where it
 | `REVENUECAT_WEBHOOK_AUTH`, `REVENUECAT_SECRET_API_KEY`, `REVENUECAT_ENTITLEMENT_ID` | [RevenueCat](#revenuecat). The secret key is an API **V1** key (`sk_…`); the entitlement is `plus`. | wizard stage 3 |
 | `IOS_BUNDLE_ID`, `ANDROID_PACKAGE` | the store ids, `com.headcanon.app` by default | wizard stage 3 |
 | `APPLE_TEAM_ID`, `APP_STORE_URL` | [Apple](#apple) | wizard stage 4 |
+| `APPLE_SIGN_IN_KEY_ID`, `APPLE_SIGN_IN_PRIVATE_KEY` | optional: the Sign in with Apple key that revokes a deleted account's sign-in ([Apple](#apple), step 9) | wizard stage 4 |
 | `ANDROID_SHA256_CERT_FINGERPRINTS`, `PLAY_STORE_URL` | [Google Play](#google-play) | wizard stage 5 |
 | `META_PIXEL_ID` | optional, [Meta](#meta) | wizard stage 6 |
 | `EXPO_ACCESS_TOKEN` | optional, [push credentials](#push-credentials) | wizard stage 7 |

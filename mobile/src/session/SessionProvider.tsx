@@ -1,9 +1,9 @@
 import { randomUUID } from 'expo-crypto';
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Viewer } from '@/api/types';
-import { useApi, useStorage } from '@/boundaries/AppProviders';
+import { useApi, usePurchases, useStorage } from '@/boundaries/AppProviders';
 import { colors } from '@/theme';
 
 import { createViewerApi, type ViewerApi } from './viewer-api';
@@ -12,6 +12,8 @@ import { createViewerSession } from './viewer-session';
 type Session = {
   /** The current Viewer, or null until GET /me answers on a relaunch. */
   viewer: Viewer | null;
+  /** Replaces the current Viewer with a newer copy from the API, e.g. after POST /me/plus/refresh. */
+  setViewer: (viewer: Viewer) => void;
   api: ViewerApi;
 };
 
@@ -25,6 +27,7 @@ const SessionContext = createContext<Session | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const api = useApi();
   const storage = useStorage();
+  const purchases = usePurchases();
   const session = useMemo(
     () =>
       createViewerSession({
@@ -38,7 +41,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const viewerApi = useMemo(() => createViewerApi(api, session), [api, session]);
   const [launch, setLaunch] = useState<'starting' | 'ready' | 'failed'>('starting');
   const [attempt, setAttempt] = useState(0);
-  const [viewer, setViewer] = useState<Viewer | null>(null);
+  const [viewer, setCurrentViewer] = useState<Viewer | null>(null);
+
+  // RevenueCat knows the Viewer by their id (ADR 0003), from the moment the app
+  // does: before any screen below can ask it for the Plus offering.
+  const setViewer = useCallback(
+    (known: Viewer | null) => {
+      if (known) {
+        purchases.configure(known.id);
+      }
+      setCurrentViewer(known);
+    },
+    [purchases],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -71,9 +86,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [session, viewerApi, attempt]);
+  }, [session, viewerApi, setViewer, attempt]);
 
-  const value = useMemo(() => ({ viewer, api: viewerApi }), [viewer, viewerApi]);
+  const value = useMemo(() => ({ viewer, setViewer, api: viewerApi }), [viewer, setViewer, viewerApi]);
 
   if (launch === 'failed') {
     return (

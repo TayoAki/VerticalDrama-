@@ -28,16 +28,22 @@ export function DiscoverScreen() {
         <Text role="heading" style={styles.heading}>
           Discover
         </Text>
-        <Pressable
-          role="button"
-          accessibilityLabel="My List"
-          onPress={() => router.push('/my-list')}
-          hitSlop={12}
-          style={({ pressed }) => [styles.myList, pressed && styles.pressed]}
-        >
-          <Ionicons name="bookmark" size={18} color={colors.text} />
-          <Text style={styles.myListLabel}>My List</Text>
-        </Pressable>
+        <View style={styles.headerActions}>
+          <Pressable
+            role="button"
+            accessibilityLabel="My List"
+            onPress={() => router.push('/my-list')}
+            hitSlop={8}
+            style={({ pressed }) => [styles.myList, pressed && styles.pressed]}
+          >
+            <Ionicons name="bookmark" size={18} color={colors.text} />
+            <Text style={styles.myListLabel}>My List</Text>
+          </Pressable>
+          {/* Settings' entry point until ticket 10 decides where it lives. */}
+          <Pressable role="button" accessibilityLabel="Settings" onPress={() => router.push('/settings')} hitSlop={12}>
+            <Ionicons name="settings-outline" size={24} color={colors.text} />
+          </Pressable>
+        </View>
       </View>
       {discover.state === 'loading' ? <Loading /> : null}
       {discover.state === 'failed' ? (
@@ -93,6 +99,11 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 28,
     fontWeight: '800',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
   },
   myList: {
     flexDirection: 'row',

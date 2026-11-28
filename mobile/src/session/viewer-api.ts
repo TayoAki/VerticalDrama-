@@ -12,6 +12,7 @@ export function createViewerApi(api: ApiClient, { authorized }: Pick<ViewerSessi
   return {
     getMe: () => authorized((token) => api.getMe(token)),
     updateMe: (changes: UpdateMeRequest) => authorized((token) => api.updateMe(token, changes)),
+    refreshPlus: () => authorized((token) => api.refreshPlus(token)),
     getDiscover: () => authorized((token) => api.getDiscover(token)),
     getSeries: (slug: string) => authorized((token) => api.getSeries(token, slug)),
     getFeed: (query?: FeedQuery) => authorized((token) => api.getFeed(token, query)),

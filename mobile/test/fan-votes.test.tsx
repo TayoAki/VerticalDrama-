@@ -112,7 +112,8 @@ describe('Fan votes', () => {
     await waitFor(() => expect(player.isPlaying()).toBe(true));
 
     await swipeToPage(user, 1);
-    expect(await screen.findByText('EP 8 of 20')).toBeOnTheScreen();
+    // Episode 8 opens the paywall instead of playing (ticket 05).
+    await waitFor(() => expect(screen).toHavePathname('/paywall'));
     await player.emitTimeUpdate(55);
     await player.emitEnd(58);
 

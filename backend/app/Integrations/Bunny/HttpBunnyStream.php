@@ -71,7 +71,11 @@ final readonly class HttpBunnyStream implements BunnyStream
 
     public function thumbnailUrl(string $guid, DateTimeInterface $expiresAt): string
     {
-        return $this->signedUrl($guid, 'thumbnail.jpg', $expiresAt);
+        $path = "/{$guid}/thumbnail.jpg";
+        $expires = $expiresAt->getTimestamp();
+
+        // A token for this one path: no token_path, so Bunny checks it against the path it's used on.
+        return "https://{$this->cdnHost}{$path}?token={$this->token($path.$expires)}&expires={$expires}";
     }
 
     /**
@@ -92,11 +96,21 @@ final readonly class HttpBunnyStream implements BunnyStream
         $signingData = "token_path={$tokenPath}";
         $urlData = 'token_path='.rawurlencode($tokenPath);
 
-        $message = $tokenPath.$expires.$signingData;
-        $digest = hash_hmac('sha256', $message, $this->tokenKey, true);
-        $token = 'HS256-'.rtrim(strtr(base64_encode($digest), '+/', '-_'), '=');
+        $token = $this->token($tokenPath.$expires.$signingData);
 
         return "https://{$this->cdnHost}/bcdn_token={$token}&{$urlData}&expires={$expires}/{$guid}/{$file}";
+    }
+
+    /**
+     * The reference implementation's token for a signature message (the
+     * signed path, the expiry, then any signed parameters):
+     * `HS256-` and the URL-safe, unpadded base64 of its HMAC-SHA256.
+     */
+    private function token(string $message): string
+    {
+        $digest = hash_hmac('sha256', $message, $this->tokenKey, true);
+
+        return 'HS256-'.rtrim(strtr(base64_encode($digest), '+/', '-_'), '=');
     }
 
     private function api(): PendingRequest

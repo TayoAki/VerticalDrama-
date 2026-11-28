@@ -98,6 +98,19 @@ describe('the paywall', () => {
     expect(screen.getByRole('link', { name: 'Privacy' })).toBeOnTheScreen();
   });
 
+  it('opens over the Locked episode’s blurred frame when the backend has one', async () => {
+    const frame = 'https://bunny.test/episode-108/thumbnail.jpg?token=HS256-abc&expires=1796148000';
+    const episodes = EPISODES.map((episode) => (episode.number === 8 ? { ...episode, frame_url: frame } : episode));
+    const api = createFakeApi({
+      discover: [{ trope: 'enemies_to_lovers', label: 'Enemies to lovers', series: [aSeriesCard(MISS_MALFOID)] }],
+      series: [{ series: aSeriesDetail(MISS_MALFOID), episodes }],
+    });
+    await renderApp({ api, initialUrl: '/paywall?series_id=1&episode_number=8' });
+
+    expect(await screen.findByRole('img', { name: 'EP 8 frame' })).toHaveProp('source', { uri: frame });
+    expect(screen.queryByRole('img', { name: 'Miss Malfoid poster' })).not.toBeOnTheScreen();
+  });
+
   it('shows the store’s localised price', async () => {
     await reachThePaywallPoint({ priceString: '£7.99' });
 
@@ -252,7 +265,8 @@ describe('the paywall', () => {
     await renderApp({ api, purchases, player, initialUrl: '/series/miss-malfoid' });
 
     await user.press(await screen.findByRole('button', { name: 'EP 10 · Episode 10 · Locked' }));
-    expect(await screen.findByRole('heading', { name: 'EP 10 · The cliffhanger' })).toBeOnTheScreen();
+    // Past the Paywall point, the heading names the Episode rather than the cliffhanger.
+    expect(await screen.findByRole('heading', { name: 'EP 10 · Episode 10' })).toBeOnTheScreen();
     expect(screen.getByText('11 more episodes, and you vote on what happens in every one.')).toBeOnTheScreen();
 
     await user.press(await screen.findByRole('button', { name: 'Unlock for $8.99 / week' }));

@@ -44,14 +44,23 @@ it('signs a playlist URL with a directory token for the whole video, as Bunny’
     );
 });
 
-it('signs the thumbnail with the same directory token', function () {
+it('signs the thumbnail with a token for that one file, which opens nothing else of the video', function () {
+    // Expected value from Bunny's reference sign_bcdn_url() at BunnyWay/BunnyCDN.TokenAuthentication@844578a
+    // (php/url_signing.php) for a single file: is_directory = false and no path_allowed, so the token
+    // goes in the query and the signature covers only the URL path and the expiry:
+    // HMAC-SHA256("/{guid}/thumbnail.jpg" . "1796140800"), with no token_path.
     $url = httpBunny()->thumbnailUrl(GUID, CarbonImmutable::createFromTimestampUTC(1796140800));
 
     expect($url)->toBe(
-        'https://vz-12345678-abc.b-cdn.net/bcdn_token=HS256-dObQ6cpk7mqU2KFbJB9Z4NYck5Gbdzx8U3odGDrbiJU'
-        .'&token_path=%2Fa1b2c3d4-0000-4000-8000-123456789abc%2F&expires=1796140800'
-        .'/a1b2c3d4-0000-4000-8000-123456789abc/thumbnail.jpg'
+        'https://vz-12345678-abc.b-cdn.net/a1b2c3d4-0000-4000-8000-123456789abc/thumbnail.jpg'
+        .'?token=HS256--LB-1v2Xz8dzlYX34sgHEYEFplw-ZaGRiv3vngO5S9k&expires=1796140800'
     );
+    // Bunny checks a token against the path it's used on (or the token_path it names), so it
+    // can't open the playlist: the reference code signs that path, as a file or as the video's
+    // directory, to other tokens.
+    expect($url)->not->toContain('token_path')
+        ->not->toContain('HS256-F1eKWNGqTzrnkvdZMQLmnB6O9MZT6xcwDIoDUh2hPDI') // /{guid}/playlist.m3u8 as a file
+        ->not->toContain('HS256-dObQ6cpk7mqU2KFbJB9Z4NYck5Gbdzx8U3odGDrbiJU'); // the /{guid}/ directory
 });
 
 it('creates a video in the library and returns its GUID', function () {

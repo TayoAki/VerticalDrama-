@@ -72,6 +72,11 @@ export type EpisodeSummary = {
   access: EpisodeAccess;
   progress_seconds: number;
   completed: boolean;
+  /**
+   * A Locked episode's frame, for the paywall to blur: a Bunny thumbnail whose
+   * token opens that one file only. Null unless `access` is "locked".
+   */
+  frame_url: string | null;
 };
 
 export type FeedItem = {

@@ -70,6 +70,7 @@ it('opens a new Viewer on episode 1 of the first Live Series', function () {
                 'access' => 'granted',
                 'progress_seconds' => 0,
                 'completed' => false,
+                'frame_url' => null,
             ],
             'series' => [
                 'id' => $first->id,
@@ -102,6 +103,19 @@ it('includes Locked episodes, flagged, up to 20 at a time', function () {
     $episodes = array_column($this->getJson('/api/v1/feed')->assertOk()->json('items'), 'episode');
 
     expect(array_column($episodes, 'access', 'number'))->toBe(array_fill(1, 7, 'granted') + array_fill(8, 13, 'locked'));
+});
+
+it('gives a Locked item the frame its paywall blurs, and a Free one none', function () {
+    $series = liveSeriesWithEpisodes(8, ['free_episode_count' => 7]);
+    $guid = episodeOf($series, 8)->cuts()->value('bunny_video_id');
+    actingAsViewer();
+
+    $items = $this->getJson('/api/v1/feed?from_episode='.episodeOf($series, 7)->id)->assertOk()->json('items');
+
+    expect(array_column(array_column($items, 'episode'), 'frame_url', 'number'))->toBe([
+        7 => null,
+        8 => "https://bunny.test/{$guid}/thumbnail.jpg?expires=1796148000",
+    ]);
 });
 
 it('leaves out Episodes before their Drop', function () {

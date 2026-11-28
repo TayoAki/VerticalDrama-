@@ -40,7 +40,9 @@ interface BunnyStream
     public function signedPlaylistUrl(string $guid, DateTimeInterface $expiresAt): string;
 
     /**
-     * The video's thumbnail, signed the same way as its playlist.
+     * The video's thumbnail (one frame), with a token for that one file: it
+     * opens nothing else of the video, so it may be shown for an Episode the
+     * Viewer can't play.
      */
     public function thumbnailUrl(string $guid, DateTimeInterface $expiresAt): string;
 }

@@ -97,6 +97,7 @@ it('lists a started Series at the Episode and position the Viewer stopped at', f
             'access' => 'granted',
             'progress_seconds' => 21,
             'completed' => false,
+            'frame_url' => null,
         ],
         'position_seconds' => 21,
     ]]]);

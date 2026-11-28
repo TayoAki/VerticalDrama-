@@ -30,9 +30,7 @@ final class FeedItemResource extends JsonResource
             'like_count' => $this->likes_count,
             'liked' => (bool) $this->liked,
             'share_url' => app(AppLinks::class)->episodeLink($this->resource),
-            // The Series poster, not a frame of the Episode: a Bunny thumbnail's
-            // token covers the whole video directory, playlist included, so one
-            // must never be signed for an Episode the Viewer can't play.
+            // The Series poster. A Locked episode's own frame is `episode.frame_url`.
             'poster_url' => $series->posterUrl(),
             // Open or closed: the app shows a closed Vote's winner at the Cliffhanger too.
             'has_vote' => (bool) $this->vote_exists,

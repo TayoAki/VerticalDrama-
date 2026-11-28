@@ -58,8 +58,8 @@ async function loadContext(api: ViewerApi, seriesId: number, episodeNumber: numb
  * The paywall (flows 5–7), a modal at `/paywall?series_id=&episode_number=`
  * opened by a Locked episode in the feed, the episodes sheet or a Series page.
  * One plan, Headcanon Plus at the store's weekly price (ADR 0004), over the
- * Series poster blurred: never an Episode frame, whose Bunny token would
- * unlock its playlist too.
+ * Locked episode's frame blurred (`frame_url`, whose token opens that one
+ * thumbnail only), or the Series poster when it has none.
  *
  * Buying it refreshes the Viewer's Plus and plays the Episode in For You.
  * Closing it goes back to where the Viewer came from, with no other offer.
@@ -83,14 +83,16 @@ export function PaywallScreen() {
     ),
   );
 
+  const backdrop = context.state === 'ready' && context.data !== null ? backdropOf(context.data) : null;
+
   return (
     <View style={styles.screen}>
-      {context.state === 'ready' && context.data?.series.poster_url ? (
+      {backdrop ? (
         <Image
-          source={{ uri: context.data.series.poster_url }}
+          source={{ uri: backdrop.uri }}
           accessible
           role="img"
-          accessibilityLabel={`${context.data.series.title} poster`}
+          accessibilityLabel={backdrop.label}
           style={StyleSheet.absoluteFill}
           resizeMode="cover"
           blurRadius={30}
@@ -126,8 +128,26 @@ export function PaywallScreen() {
   );
 }
 
+/** What the paywall blurs behind the offer: the Episode's frame, else the Series poster. */
+function backdropOf({ series, episode }: Context): { uri: string; label: string } | null {
+  if (episode.frame_url) {
+    return { uri: episode.frame_url, label: `EP ${episode.number} frame` };
+  }
+  return series.poster_url ? { uri: series.poster_url, label: `${series.title} poster` } : null;
+}
+
+/**
+ * The paywall's heading. At the Paywall point, the first Locked episode, it's
+ * the season's biggest Cliffhanger; past it, the Episode's own title.
+ */
+function headingOf({ series, episode }: Context): string {
+  return episode.number === series.free_episode_count + 1
+    ? `EP ${episode.number} · The cliffhanger`
+    : `EP ${episode.number} · ${episode.title}`;
+}
+
 function Offer({
-  context: { series, episode, remaining },
+  context,
   plan,
   retryPlan,
 }: {
@@ -136,6 +156,7 @@ function Offer({
   plan: PlusPackage | null | 'loading' | 'failed';
   retryPlan?: () => void;
 }) {
+  const { series, episode, remaining } = context;
   const router = useRouter();
   const purchases = usePurchases();
   const refreshPlus = useRefreshPlus();
@@ -190,7 +211,7 @@ function Offer({
     <ScrollView contentContainerStyle={styles.offer}>
       <View style={styles.pitch}>
         <Text role="heading" style={styles.heading}>
-          EP {episode.number} · The cliffhanger
+          {headingOf(context)}
         </Text>
         <Text style={styles.lead}>Unlock the rest of {series.title}.</Text>
         <Text style={styles.body}>

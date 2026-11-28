@@ -71,6 +71,7 @@ export function anEpisode(overrides: Partial<EpisodeSummary> = {}): EpisodeSumma
     access: 'granted',
     progress_seconds: 0,
     completed: false,
+    frame_url: null,
     ...overrides,
   };
 }

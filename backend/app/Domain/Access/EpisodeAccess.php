@@ -19,6 +19,7 @@ use Illuminate\Support\Collection;
  *     $access->ruling;          // AccessRuling::Granted | Locked | Unavailable
  *     $access->readyCuts;       // the Cuts that can play, when granted
  *     $access->paywall();       // what the paywall says, when locked
+ *     $access->cutToShow($cut); // whose frame the paywall shows, when locked
  *     $access->ensureGranted(); // throws EpisodeLocked or EpisodeUnavailable
  *
  * The rule, in order:
@@ -35,11 +36,13 @@ final readonly class EpisodeAccess
 {
     /**
      * @param  Collection<int, Cut>  $readyCuts
+     * @param  Collection<int, Cut>  $lockedCuts  the ready Cuts of a Locked episode, for its frame
      */
     private function __construct(
         public AccessRuling $ruling,
         public Collection $readyCuts,
         private Episode $episode,
+        private Collection $lockedCuts = new Collection,
     ) {}
 
     public static function for(?Viewer $viewer, Episode $episode): self
@@ -57,7 +60,7 @@ final readonly class EpisodeAccess
             return new self(AccessRuling::Granted, $readyCuts, $episode);
         }
 
-        return new self(AccessRuling::Locked, collect(), $episode);
+        return new self(AccessRuling::Locked, collect(), $episode, lockedCuts: $readyCuts);
     }
 
     /**
@@ -90,6 +93,16 @@ final readonly class EpisodeAccess
     public function cutToPlay(CutKind $wanted): ?Cut
     {
         return $this->readyCuts->first(fn (Cut $cut) => $cut->kind === $wanted) ?? $this->readyCuts->first();
+    }
+
+    /**
+     * The Cut whose frame a Locked episode shows behind its paywall, picked
+     * like `cutToPlay`. A frame's token opens nothing else of the video
+     * (`BunnyStream::thumbnailUrl`). Null unless locked.
+     */
+    public function cutToShow(CutKind $wanted): ?Cut
+    {
+        return $this->lockedCuts->first(fn (Cut $cut) => $cut->kind === $wanted) ?? $this->lockedCuts->first();
     }
 
     /**

@@ -18,8 +18,7 @@ use Illuminate\Container\Attributes\Config;
 /**
  * Opens the web landing page for an Episode link, as an anonymous visitor:
  * `EpisodeAccess` decides, so only a Free episode gets a signed playlist. A
- * Locked episode gets nothing from Bunny, not even a thumbnail, because a
- * thumbnail's token covers the video's whole directory, playlist included.
+ * Locked episode shows the Series poster and nothing from Bunny.
  * The visitor's device decides how the page hands them to the app. On the
  * app link host there is no page: the visitor goes to the store.
  */

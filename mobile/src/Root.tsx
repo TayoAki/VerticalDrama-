@@ -2,6 +2,8 @@ import { Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import { AppProviders, type Boundaries } from '@/boundaries/AppProviders';
+import { RemindersProvider } from '@/catalogue/Reminders';
+import { PushNotifications } from '@/push/PushNotifications';
 import { SessionProvider } from '@/session/SessionProvider';
 import { colors, navigationTheme } from '@/theme';
 
@@ -15,21 +17,36 @@ export function Root({ boundaries }: { boundaries?: Partial<Boundaries> }) {
       <ThemeProvider value={navigationTheme}>
         <StatusBar style="light" />
         <SessionProvider>
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-            <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
-            {/* An Episode link only looks its Episode up and moves on to For You, so it doesn't slide in. */}
-            <Stack.Screen name="s/[slug]/e/[number]" options={{ animation: 'none' }} />
-            <Stack.Screen
-              name="episodes"
-              options={{
-                presentation: 'formSheet',
-                sheetAllowedDetents: [0.5, 1],
-                sheetGrabberVisible: true,
-                sheetCornerRadius: 20,
-                contentStyle: { backgroundColor: colors.surface },
-              }}
-            />
-          </Stack>
+          <RemindersProvider>
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+              <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
+              {/* An Episode link only looks its Episode up and moves on to For You, so it doesn't slide in. */}
+              <Stack.Screen name="s/[slug]/e/[number]" options={{ animation: 'none' }} />
+              {/* A tapped "Your ending dropped" goes on to For You the same way. */}
+              <Stack.Screen name="episode/[id]" options={{ animation: 'none' }} />
+              <Stack.Screen
+                name="episodes"
+                options={{
+                  presentation: 'formSheet',
+                  sheetAllowedDetents: [0.5, 1],
+                  sheetGrabberVisible: true,
+                  sheetCornerRadius: 20,
+                  contentStyle: { backgroundColor: colors.surface },
+                }}
+              />
+              <Stack.Screen
+                name="notification-primer"
+                options={{
+                  presentation: 'formSheet',
+                  sheetAllowedDetents: [0.6],
+                  sheetGrabberVisible: true,
+                  sheetCornerRadius: 20,
+                  contentStyle: { backgroundColor: colors.surface },
+                }}
+              />
+            </Stack>
+            <PushNotifications />
+          </RemindersProvider>
         </SessionProvider>
       </ThemeProvider>
     </AppProviders>

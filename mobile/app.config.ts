@@ -57,6 +57,15 @@ const facebookPlugin: NonNullable<ExpoConfig['plugins']> = facebookAppId
     ]
   : [];
 
+/**
+ * Firebase's google-services.json for the Android app, which Expo's push
+ * service needs to reach Android devices through FCM. EAS builds get its path
+ * from the `GOOGLE_SERVICES_JSON` file variable; for a local build, set it to
+ * ./google-services.json in mobile/.env.local. Without it, Android builds run
+ * but get no push token (docs/deploy.md → Push credentials).
+ */
+const googleServicesFile = fromEnv('GOOGLE_SERVICES_JSON', '');
+
 const ios: ExpoConfig['ios'] = {
   bundleIdentifier: iosBundleId,
   supportsTablet: false,
@@ -78,6 +87,7 @@ const android: ExpoConfig['android'] = {
     monochromeImage: './assets/android-icon-monochrome.png',
   },
   predictiveBackGestureEnabled: false,
+  googleServicesFile: googleServicesFile || undefined,
   // App links: Episode links open the app, verified against assetlinks.json.
   intentFilters: claimsLinks
     ? [
@@ -110,6 +120,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-font',
     'expo-asset',
     'expo-video',
+    // Pushes: the iOS push entitlement, and Android's default channel (the one the app creates).
+    ['expo-notifications', { defaultChannel: 'default', color: '#F2C14E' }],
     ...facebookPlugin,
   ],
   // Keeps extra.eas.projectId, which `eas init` writes to app.json.

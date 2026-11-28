@@ -509,7 +509,7 @@ write_mobile_env EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN "$EXPO_PUBLIC_FACEBOOK_CLIENT
 pause
 
 # ── 7. Expo / EAS ─────────────────────────────────────────────────────────
-stage "Expo: the EAS project"
+stage "Expo: the EAS project and push credentials"
 say "EAS builds both apps and submits them to the stores."
 open_url "https://expo.dev/signup"
 step "Sign in, or create an account (and an organization if a team owns it)."
@@ -523,11 +523,51 @@ if EAS_PROJECT_ID="$(eas_project_id)"; then
 else
   SKIPPED+=("Link the EAS project: cd mobile && eas init, then commit mobile/app.json")
 fi
+say "Pushes (Reminders, \"Your ending dropped\") go through Expo, which needs"
+say "Apple's and Google's push credentials. docs/deploy.md → Push credentials."
+step "iOS: an APNs key on EAS. The first iOS build asks \"Setup Push"
+note "  Notifications for your project?\": answer yes and let EAS generate the key."
+if confirm "Set it up now with eas credentials -p ios (production → Push Notifications)?"; then
+  eas_cli credentials -p ios || warn "eas credentials didn't finish."
+else
+  SKIPPED+=("iOS push key: cd mobile && eas credentials -p ios, or answer yes on the first iOS build")
+fi
+open_url "https://console.firebase.google.com"
+step "Android: Firebase console → Create a project (Analytics isn't needed),"
+note "  then Add app → Android, package $ANDROID_PACKAGE → download google-services.json."
+if [[ -f mobile/google-services.json ]]; then
+  say "mobile/google-services.json is already here (it's gitignored)."
+fi
+ask GOOGLE_SERVICES_DOWNLOAD "Path to the downloaded google-services.json (Enter to skip):"
+GOOGLE_SERVICES_DOWNLOAD="${GOOGLE_SERVICES_DOWNLOAD/#\~/$HOME}"
+if [[ -n "$GOOGLE_SERVICES_DOWNLOAD" && ! -f "$GOOGLE_SERVICES_DOWNLOAD" ]]; then
+  warn "There's no file at $GOOGLE_SERVICES_DOWNLOAD."
+elif [[ -n "$GOOGLE_SERVICES_DOWNLOAD" ]]; then
+  grep -q "\"package_name\": *\"$ANDROID_PACKAGE\"" "$GOOGLE_SERVICES_DOWNLOAD" \
+    || warn "It doesn't name the package $ANDROID_PACKAGE. Add an Android app with that package in Firebase."
+  [[ "$GOOGLE_SERVICES_DOWNLOAD" -ef mobile/google-services.json ]] || cp "$GOOGLE_SERVICES_DOWNLOAD" mobile/google-services.json
+  printf '  %s✓ saved%s mobile/google-services.json\n' "$GREEN" "$RESET"
+fi
+if [[ -f mobile/google-services.json ]] && confirm "Upload it to EAS as the GOOGLE_SERVICES_JSON file variable?"; then
+  eas_cli env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --visibility secret \
+    --environment production --environment preview --environment development --force --non-interactive \
+    || SKIPPED+=("cd mobile && eas env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --visibility secret --environment production --environment preview --environment development --force")
+else
+  SKIPPED+=("Android push config: google-services.json as the EAS file variable GOOGLE_SERVICES_JSON (docs/deploy.md → Push credentials)")
+fi
+step "Firebase → Project settings → Service accounts → Generate new private key."
+note "  Keep that JSON out of git. Upload it for FCM V1: eas credentials -p android"
+note "  → production → Google Service Account → Manage your Google Service Account"
+note "  Key for Push Notifications (FCM V1) → Set up … → Upload a new service account key."
+if confirm "Run eas credentials -p android now?"; then
+  eas_cli credentials -p android || warn "eas credentials didn't finish."
+else
+  SKIPPED+=("FCM V1 key: cd mobile && eas credentials -p android → Google Service Account → Push Notifications (FCM V1)")
+fi
 step "Optional: expo.dev → Account settings → Access tokens. Needed only if"
 note "  you turn on Enhanced security for push notifications in the project."
 ask_secret EXPO_ACCESS_TOKEN "Expo access token (Enter to skip):"
 write_env EXPO_ACCESS_TOKEN "$EXPO_ACCESS_TOKEN"
-note "Push credentials (APNs key, FCM) are set with eas credentials: docs/deploy.md."
 pause
 
 # ── 8. Write the environment ──────────────────────────────────────────────

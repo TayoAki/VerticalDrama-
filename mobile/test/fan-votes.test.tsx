@@ -5,6 +5,7 @@ import { ApiError } from '@/api/client';
 import type { EpisodeAccess, FeedItem, Vote } from '@/api/types';
 
 import { createFakePlayer } from './fake-player';
+import { createFakePush } from './fake-push';
 import { aFeedItem, aVote, createFakeApi } from './fakes';
 import { renderApp } from './render';
 
@@ -22,13 +23,16 @@ function missMalfoid(numbers: number[]): FeedItem[] {
   );
 }
 
+/** Notifications are already on, so the primer that follows a first Ballot doesn't cover the feed. */
+const notificationsOn = () => createFakePush({ permission: 'granted' });
+
 const QUESTION = 'Paired with Harry for the year. What does she do?';
 
 /** Renders For You on episode 1 (Cliffhanger at 55 s) with its Vote, and waits for it to play. */
 async function watchEpisodeOne(vote: Vote = aVote(), feed = missMalfoid([1, 2])) {
   const api = createFakeApi({ feed, votes: { 101: vote }, playback: { 101: { cliffhanger_at_seconds: 55 } } });
   const player = createFakePlayer();
-  await renderApp({ api, player });
+  await renderApp({ api, player, push: notificationsOn() });
   await waitFor(() => expect(player.isPlaying()).toBe(true));
   return { api, player };
 }
@@ -108,7 +112,7 @@ describe('Fan votes', () => {
     const api = createFakeApi({ feed: missMalfoid([7, 8]), votes: { 107: aVote({ id: 7 }), 108: aVote({ id: 8 }) } });
     const player = createFakePlayer();
     const user = userEvent.setup();
-    await renderApp({ api, player });
+    await renderApp({ api, player, push: notificationsOn() });
     await waitFor(() => expect(player.isPlaying()).toBe(true));
 
     await swipeToPage(user, 1);
@@ -160,7 +164,7 @@ describe('Fan votes', () => {
   it('has no card for an Episode without a Vote', async () => {
     const api = createFakeApi({ feed: missMalfoid([1, 2]).map((item) => ({ ...item, has_vote: false })) });
     const player = createFakePlayer();
-    await renderApp({ api, player });
+    await renderApp({ api, player, push: notificationsOn() });
     await waitFor(() => expect(player.isPlaying()).toBe(true));
 
     await player.emitTimeUpdate(55);
@@ -259,7 +263,7 @@ describe('Fan votes', () => {
         playback: { 101: { cliffhanger_at_seconds: 59 } },
       });
       const player = createFakePlayer();
-      await renderApp({ api, player });
+      await renderApp({ api, player, push: notificationsOn() });
       await waitFor(() => expect(player.isPlaying()).toBe(true));
       await waitFor(() => expect(api.getEpisodeVote).toHaveBeenCalled());
       jest.useFakeTimers();

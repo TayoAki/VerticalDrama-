@@ -4,10 +4,71 @@
 
 **Blocked by:** 02, 06
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `PUT|DELETE /series/{id}/reminder`, `PUT /push-tokens`, `DELETE /push-tokens/{token}`
-- [ ] Expo push integration (adapter + fake); queued jobs for go-live and vote-resolved; scheduled command that detects Episode Drops whose Vote resolves; invalid tokens pruned from Expo receipts
-- [ ] Filament: going Live dispatches the Reminder job (Livewire test asserts fake push received)
-- [ ] Mobile `push` boundary; primer sheet then system prompt; "Not now" keeps the system prompt unused; tapping a push opens the Series or Episode
-- [ ] Screen tests: reminder toggles; primer appears after first Reminder only; tapping notification routes correctly
+- [x] `PUT|DELETE /series/{id}/reminder`, `PUT /push-tokens`, `DELETE /push-tokens/{token}`
+- [x] Expo push integration (adapter + fake); queued jobs for go-live and vote-resolved; scheduled command that detects Episode Drops whose Vote resolves; invalid tokens pruned from Expo receipts
+- [x] Filament: going Live dispatches the Reminder job (Livewire test asserts fake push received)
+- [x] Mobile `push` boundary; primer sheet then system prompt; "Not now" keeps the system prompt unused; tapping a push opens the Series or Episode
+- [x] Screen tests: reminder toggles; primer appears after first Reminder only; tapping notification routes correctly
+
+## Comments
+
+### Done, and how it was checked
+
+- Backend: 36 new Pest tests (counting dataset rows): Reminders 5 (`RemindersTest`), push tokens 12 (`PushTokensTest`), going Live through the CMS 6 (`Admin/GoLiveTest`, the Livewire tests that assert the fake push got the messages), "Your ending dropped" 4 (`EndingDroppedTest`, at the console seam, including `schedule:list`), and the HTTP adapter 9 against fixtures from Expo's docs (`Integrations/HttpExpoPushTest`, `tests/Fixtures/Expo/`).
+- Backend mutations: 20 were run, and 17 now fail a test. Two of those first survived and got tests: ticket pruning (the fake now records `refused()`), and the job's own Live check (a `Queue::fake()` test where Staff switch back before the worker runs). The 3 that survive are guards whose behaviour a second guard already covers:
+  - `SaveSeries`'s `isDirty('status')`: Reminders are used up anyway, and the job is unique.
+  - `DroppedEndings`' `whereNull('voters_notified_at')`: the job checks again.
+  - Its `whereHas(dropped)`: `EpisodeAccess` already rules a not-yet-dropped Episode unavailable.
+
+  `PushMessage`'s `(object)` cast on `data` isn't tested, since it only matters for empty data, which we never send.
+- Mobile: 17 new Jest tests: Reminders 5 (`test/reminders.test.tsx`), the primer 5 (`test/notification-primer.test.tsx`) and taps and registration 7 (`test/push-notifications.test.tsx`). 06's fan-vote tests now run with notifications already on. 16 mutations were run, and each fails a test: registering when granted, the denied check, remembering the primer, "Not now" showing the prompt, registering after "Turn on", the offer after a Reminder and after a Ballot, the shared Reminder state, the confirmation, Coming soon cards only, opening each notification once, cold start, launch registration, the `/episode/[id]` hop, the platform, FirstLaunchLink's notification check, and `dismissTo` in the hop.
+- Also: typecheck, lint, expo-doctor 20/20, `npx expo export --platform ios`, and `expo prebuild --platform android` with a sample `google-services.json`. The prebuild produced FCM's `default_notification_channel_id` set to `default`, the colour, the google-services Gradle plugin and the copied file. The wizard's new stage 7 steps ran in a scratch copy with piped answers and a stubbed `eas`: it saved the file, made one `env:create` call and listed the skipped steps. `bash -n` passes.
+- **Not checked:** there's no device or simulator, so real pushes, the system prompt, cold-start taps and the formSheet need device QA (`docs/deploy.md` → Smoke test → Push). No real push was sent. The suite wasn't run on Postgres, because the local server's password isn't available. The upsert relies on the unique index on `push_tokens.token`, and `createOrFirst` uses a savepoint.
+
+### Decisions and deviations
+
+- **A Live Series gets no Reminder.** The contract lists no error status for `PUT /series/{id}/reminder`, so a Live Series answers `200 {reminded: false}` and stores nothing. `DELETE` always answers `{reminded: false}`. Both are idempotent, an unknown id is a 404, and a Coming soon one answers `{reminded: true}` (`createOrFirst`, so a double tap can't hit the unique pair).
+- **Reminders are used up when the Series goes Live:** `SendGoLiveReminders` deletes each batch of 100 right after sending it. So a retry only sends what's left, re-saving a Live Series sends nothing, and `SeriesCard.reminded` is false on every Live Series. If Staff switch a Series Live and then straight back, the job (which `refresh()`es the Series) sees it's not Live and keeps the Reminders. A Series switched Live, back, then Live again only notifies Viewers who set a Reminder in between.
+- **Go-live dispatch:** `SaveSeries` dispatches `SendGoLiveReminders` (`ShouldBeUnique` per Series, `afterCommit`) when an *existing* Series' status changes to Live. A Series created Live has no Reminders, so nothing is dispatched for it. The CMS create and edit pages and `CatalogueSeeder` all go through it.
+- **`SeriesCard.reminded`** follows 07's pattern: `Series::cardStateOf($viewer)` (`savedBy` + `remindedBy`) goes in `withExists`/`loadExists` wherever cards are returned (Discover, the Series page, the feed, My List, Continue watching). `SeriesCardResource` throws a `LogicException` if either wasn't loaded.
+- **Push tokens:** one row per token (`push_tokens.token` unique). `PUT` is an upsert, so a token registered by another Viewer before (a reinstall) moves to whoever registered it last. Tokens must look like `ExponentPushToken[…]` or `ExpoPushToken[…]`, and `platform` must be `ios|android`. `DELETE /push-tokens/{token}` (URL-encoded) only removes the caller's own token, and answers 204 either way.
+- **Expo integration** (`app/Integrations/Expo/`): `ExpoPush` has `send(PushMessage[]) → PushTicket[]` and `receipts(ids) → PushReceipt[]`. `HttpExpoPush` sends 100 messages per request and asks for 1000 receipts per request, as Expo documents. It retries 429, 5xx and connection errors 3 times (waiting 1 s, 2 s, then 4 s) and throws at once on anything else. It sends `Authorization: Bearer` only when `EXPO_ACCESS_TOKEN` is set, and `sound: default`. There is one message per token, so tickets map back to tokens by position. `FakeExpoPush` has `uninstall()` (a ticket error), `uninstallBeforeDelivery()` (a receipt error), `sent()`, `sentTo()` and `refused()`.
+- **Pruning:** `NotifyViewers` (`app/Domain/Push/`) forgets tokens whose ticket says `DeviceNotRegistered` at once. It queues `CheckPushReceipts` 15 minutes later for the rest, which forgets the ones whose receipts say so, and logs other ticket and receipt errors ("A push was not delivered."). The app re-registers its token on every launch with permission, so a device that reinstalls comes back.
+- **"Your ending dropped":** a closure command, `votes:notify-ending-dropped`, in `routes/console.php`, scheduled `everyMinute()->withoutOverlapping()->onOneServer()`. It queues `SendEndingDropped` (`ShouldBeUnique` per Vote) for each Vote that has a `resolved_by_episode_id` and a null `voters_notified_at` (a new column) and whose resolving Episode has Dropped and is not *unavailable* by `EpisodeAccess` (so not while it's taken down, its Series isn't Live, or no Cut is ready). A Locked one counts: a voter without Plus who taps it gets the paywall. The job sends to every Viewer with a Ballot, in batches of 100, then sets `voters_notified_at`. If the job fails halfway, a retry resends to the batches already sent; Expo's own delivery is at-least-once anyway.
+- **Payloads:** go-live is title "{Series} is Live", body "Episode 1 is ready. Tap to start watching.", `data: {series_slug}`. Vote-resolved is "Your ending dropped", "{Series} EP {n} is out. See if your pick won.", `data: {episode_id}`. Both are written in `App\Domain\Push\PushNotification`.
+- **Mobile `push` boundary** (`src/boundaries/push.ts`): `getPermission` (`granted | denied | undetermined`, where undetermined means the system prompt can still show; Android's "ask again" counts too), `requestPermission`, `getToken`, `getLaunchNotification` and `onNotificationOpened` (`{id, data}`). The adapter (`expo-notifications-push.ts`, `expo-notifications` ~58.1.10 via `npx expo install`):
+  - It reads the EAS project id from `Constants.expoConfig.extra.eas.projectId` (what `eas init` writes to `app.json`), falling back to `Constants.easConfig.projectId`.
+  - It creates Android's `default` channel before the prompt and before the token.
+  - Pushes that arrive in the foreground show as a banner.
+  - It reports only default taps (`DEFAULT_ACTION_IDENTIFIER`).
+  - Its config plugin is `['expo-notifications', { defaultChannel: 'default', color: '#F2C14E' }]`.
+- **Android FCM** needs `google-services.json`. `app.config.ts` sets `android.googleServicesFile` from `GOOGLE_SERVICES_JSON` only (now in `mobile/.env.example`). On EAS that's a secret *file* variable, which the wizard uploads. `mobile/google-services.json` is gitignored, because it names the deployment's package. I didn't fall back to the file when it exists, because `app.config.ts` has no Node types for `fs`. A local build sets `GOOGLE_SERVICES_JSON=./google-services.json` in `mobile/.env.local`.
+- **Primer** (`app/notification-primer.tsx` → `src/push/NotificationPrimerScreen.tsx`, a formSheet at 0.6):
+  - `useOfferNotifications()` runs after a Reminder is set (in `ReminderButton`) and after a Ballot counts (the success `.then` of `castBallot` in `useCliffhangerVote`).
+  - If notifications are already on, it registers the device and shows nothing. If they're denied, or the primer was shown before (storage key `notification_primer_shown`, written when it opens), it does nothing.
+  - The primer shows the push they'd get as a lock-screen card (the Apple TV reference). Its copy: "Get told when it's Live" or "Get told when your ending drops", "We only notify you about stories you asked for".
+  - "Turn on notifications" shows the system prompt and then `PUT /push-tokens`. "Not now" or swiping away leaves the prompt unused, and it is never offered again (10's Settings row can).
+  - Because it's a route, For You pauses under it after a Ballot and plays on once it closes.
+- **Reminder UI:** `ReminderButton` (a bell, "Remind me", turning into "Reminder set" with a check) sits on the Series page under the status, and under each Coming soon `SeriesCardTile`. It's beside the card's link rather than inside it, so screen readers reach both, and My List's grid gets it too. The confirmation under it reads "All set! It drops Jan 15, and we'll tell you the moment it's Live." (or without the date). A failure says "Couldn't set the reminder. Try again." Tapping "Reminder set" removes it. `RemindersProvider` (in `Root`) keeps what the API last answered per Series, so Discover's already-loaded card agrees with the Series page.
+- **Tapping a push:** `PushNotifications` (in `Root`, inside the session) registers the token at launch when permission is granted, and opens taps, from cold start (`getLaunchNotification`) or warm. Each notification id opens only once, because iOS can report a launching tap through both.
+  - `series_slug` pushes `/series/{slug}`.
+  - **`episode_id` goes through a new `/episode/[id]` route**, which runs `router.dismissTo(feedAt(id))`. `dismissTo` straight from inside the tabs (the cold-start For You, or Discover) does nothing, because the tab navigator ignores `POP_TO` (07 found the same). From a screen on the root stack it works wherever the Viewer is, as 08's `/s/{slug}/e/{n}` does. The route has `animation: 'none'`.
+- **The cold-start tap and the deferred link:** `FirstLaunchLink` now skips Meta when `push.getLaunchNotification()` is non-null, as it does for a link, so only the notification navigates. Meta is then asked on the next cold open.
+- **Docs and wizard:** `docs/deploy.md` says the Scheduler and the queue worker are both required, and why. Push credentials has the APNs key, Firebase, `google-services.json` as an EAS file variable, the FCM V1 key through `eas credentials`, what the receipt errors mean, and push smoke tests. Wizard stage 7 is now "the EAS project and push credentials": iOS `eas credentials`, the Firebase app with a package check, copying `google-services.json` and `eas env:create --type file`, and the FCM V1 key. The env-create flags were checked against `eas env:create --help` (eas-cli 27.11) but never run against a real project.
+
+### For later tickets
+
+- **10 (Settings and account):**
+  - The notifications row can read `usePush().getPermission()`. `requestPermission()` only helps while it says `undetermined`; otherwise send the Viewer to the OS settings (`Linking.openSettings()`).
+  - The backend has `DELETE /push-tokens/{token}` for "turn off", but there's no mobile client function yet. Add `removePushToken` to `src/api/client.ts`, `viewer-api.ts` and `createFakeApi`.
+  - `DELETE /me` is a soft delete, so it must delete the Viewer's `push_tokens` (or a deleted Viewer's phone keeps getting pushes) and `reminders` itself.
+  - The Sign in with Apple merge should move `push_tokens` to the surviving Viewer, and resolve `reminders`' unique (viewer, series) pair.
+- **Android notification icon:** the plugin has no `icon`, so Android uses the app icon, which shows as a white square. Add a 96×96 white-on-transparent icon with the plugin's `icon` option when the real app icon lands.
+- **Seeds:** the slate's Coming soon Series go through `SaveSeries`, so a future seeder edit that switches one to Live would notify its Reminders.
+- **Testing (backend):** `expoPush()` (the `FakeExpoPush`), `pushedTokens()` (the sorted tokens of every accepted push) and `goLiveInTheCms($series)` (signs in Staff and saves the Series Live through `EditSeries`) are in `tests/Pest.php`. `PushTokensTest` defines the global `PHONE_PUSH_TOKEN` and `remindMe()`, `GoLiveTest` defines `viewerWithReminder()`, and `EndingDroppedTest` defines `voterWithDevice()`.
+- **Testing (mobile):** `renderApp` passes `createFakePush()` by default, which is a fresh install (`undetermined`), so a test that sets a Reminder or casts a Ballot sees the primer, and For You pauses under it. Pass `push: createFakePush({ permission: 'granted' })` when that's not the point, as `fan-votes.test.tsx` does.
+  - The fake also takes `answer` (what the system prompt returns) and `launchNotification`, has `tap({ id, data })` for a warm tap, and `FAKE_PUSH_TOKEN`.
+  - `createFakeApi` keeps Reminders like the backend: a Live Series gets none, and Discover and the Series page show `reminded`.
+  - Go back with `await act(async () => router.back())`, because the native header's Back button isn't rendered in tests.

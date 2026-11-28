@@ -1,5 +1,12 @@
 import type { ApiClient } from '@/api/client';
-import type { CastBallotRequest, FeedQuery, PlaybackRequest, ProgressRequest, UpdateMeRequest } from '@/api/types';
+import type {
+  CastBallotRequest,
+  FeedQuery,
+  PlaybackRequest,
+  ProgressRequest,
+  PushTokenRequest,
+  UpdateMeRequest,
+} from '@/api/types';
 
 import type { ViewerSession } from './viewer-session';
 
@@ -31,6 +38,9 @@ export function createViewerApi(api: ApiClient, { authorized }: Pick<ViewerSessi
     getContinueWatching: () => authorized((token) => api.getContinueWatching(token)),
     removeFromContinueWatching: (seriesId: number) =>
       authorized((token) => api.removeFromContinueWatching(token, seriesId)),
+    setReminder: (seriesId: number) => authorized((token) => api.setReminder(token, seriesId)),
+    removeReminder: (seriesId: number) => authorized((token) => api.removeReminder(token, seriesId)),
+    registerPushToken: (body: PushTokenRequest) => authorized((token) => api.registerPushToken(token, body)),
   };
 }
 

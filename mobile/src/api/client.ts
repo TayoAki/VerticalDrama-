@@ -12,9 +12,11 @@ import type {
   Playback,
   PlaybackRequest,
   ProgressRequest,
+  PushTokenRequest,
   RefreshPlusResponse,
   RegisterViewerRequest,
   RegisterViewerResponse,
+  ReminderResponse,
   SaveResponse,
   SeriesResponse,
   UpdateMeRequest,
@@ -115,6 +117,16 @@ export function createApiClient({ baseUrl, fetch: send = fetch }: { baseUrl: str
 
     removeFromContinueWatching: (token: string, seriesId: number) =>
       request<void>('DELETE', `/continue-watching/${seriesId}`, { token }),
+
+    /** Answers `{reminded: false}` for a Live Series, which there is nothing to wait for. */
+    setReminder: (token: string, seriesId: number) =>
+      request<ReminderResponse>('PUT', `/series/${seriesId}/reminder`, { token }),
+
+    removeReminder: (token: string, seriesId: number) =>
+      request<ReminderResponse>('DELETE', `/series/${seriesId}/reminder`, { token }),
+
+    registerPushToken: (token: string, body: PushTokenRequest) =>
+      request<void>('PUT', '/push-tokens', { token, body }),
   };
 }
 

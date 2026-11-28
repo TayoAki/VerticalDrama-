@@ -39,8 +39,9 @@ function settle(error: unknown): Settled {
 /**
  * Plays the active feed item in the app's one player. A granted Episode's
  * playback URL is fetched (or taken from the prefetch made while the Viewer
- * watched the item before it), loaded at the Resume point and played while
- * `playing` is true. A Locked or unavailable item never asks for playback.
+ * watched the item before it), loaded at the Resume point (or at its
+ * Cliffhanger, with `startAt`) and played while `playing` is true. A Locked
+ * or unavailable item never asks for playback.
  *
  * Progress is saved every 5 seconds of playback, on pause, on leaving the
  * item and, as completed, at its end, when `onEnd` is called too.
@@ -53,6 +54,7 @@ export function useEpisodePlayback({
   item,
   next,
   visit,
+  startAt = 'resume',
   playing,
   onEnd,
 }: {
@@ -60,6 +62,8 @@ export function useEpisodePlayback({
   next: FeedItem | undefined;
   /** Changes each time the Viewer lands on an item, so coming back to one starts it afresh. */
   visit: number;
+  /** Where this visit starts: the Resume point, or the Episode's Cliffhanger (back from the paywall). */
+  startAt?: 'resume' | 'cliffhanger';
   playing: boolean;
   onEnd: () => void;
 }): EpisodePlayback {
@@ -67,6 +71,8 @@ export function useEpisodePlayback({
   const player = usePlayer();
   const prefetched = useRef(new Map<number, Promise<Playback>>());
   const progress = useRef<Progress | null>(null);
+  // Where the loaded source started, which needs no saving.
+  const loadedAt = useRef(0);
   const latestOnEnd = useRef(onEnd);
   const [attempt, setAttempt] = useState(0);
   const [settled, setSettled] = useState<{ visit: number; attempt: number; result: Settled } | null>(null);
@@ -119,7 +125,8 @@ export function useEpisodePlayback({
         if (cancelled) {
           return;
         }
-        player.load({ url: playback.url, startAtSeconds: playback.resume_at_seconds });
+        loadedAt.current = startAt === 'cliffhanger' ? playback.cliffhanger_at_seconds : playback.resume_at_seconds;
+        player.load({ url: playback.url, startAtSeconds: loadedAt.current });
         setSettled({ visit, attempt, result: { state: 'ready', playback } });
       },
       (error: unknown) => {
@@ -131,7 +138,7 @@ export function useEpisodePlayback({
     return () => {
       cancelled = true;
     };
-  }, [fetchPlayback, player, episodeId, access, visit, attempt]);
+  }, [fetchPlayback, player, episodeId, access, visit, attempt, startAt]);
 
   // Fetch the next Episode's playback ahead, so swiping to it starts at once.
   useEffect(() => {
@@ -154,7 +161,8 @@ export function useEpisodePlayback({
           return;
         }
         chosenCut.current = cut;
-        player.load({ url: playback.url, startAtSeconds: player.getPosition() });
+        loadedAt.current = player.getPosition();
+        player.load({ url: playback.url, startAtSeconds: loadedAt.current });
         setSettled({ visit, attempt, result: { state: 'ready', playback } });
         setSwitching(null);
         // What was fetched ahead is in the old Cut.
@@ -198,7 +206,7 @@ export function useEpisodePlayback({
     if (!ready || episodeId === undefined) {
       return;
     }
-    let lastSaved = ready.resume_at_seconds;
+    let lastSaved = Math.floor(loadedAt.current);
     let ended = false;
     const save = (completed: boolean) => {
       const seconds = Math.floor(player.getPosition());

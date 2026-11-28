@@ -226,7 +226,7 @@ it('finds the Viewer among the customer’s aliases when RevenueCat last saw an 
 });
 
 it('mirrors Plus onto every Viewer one RevenueCat customer has been', function () {
-    $other = Viewer::factory()->create(['id' => '0b7e5c1d-0000-4000-8000-0000000000b2']);
+    $other = Viewer::factory()->create(['id' => 'f17e5c1d-0000-4000-8000-0000000000b2']);
 
     deliverRevenueCatEvent(revenueCatEvent('INITIAL_PURCHASE', $other->id, ['aliases' => [$other->id, PLUS_VIEWER_ID]]))
         ->assertOk();
@@ -293,6 +293,17 @@ it('moves Plus to the Viewer RevenueCat transferred the purchase to, asking Reve
         ->and(plusOnMe($this->viewer)['has_plus'])->toBeFalse()
         ->and(revenueCat()->lookups())->toEqualCanonicalizing([PLUS_VIEWER_ID, $newPhone->id])
         ->and(PlusEvent::sole())->type->toBe('TRANSFER')->viewer_id->toBe($newPhone->id);
+});
+
+it('handles a transfer RevenueCat delivers twice only once', function () {
+    $newPhone = Viewer::factory()->create();
+    $transfer = revenueCatTransfer(from: [PLUS_VIEWER_ID], to: [$newPhone->id]);
+
+    deliverRevenueCatEvent($transfer)->assertOk();
+    deliverRevenueCatEvent($transfer)->assertOk();
+
+    expect(revenueCat()->lookups())->toHaveCount(2)
+        ->and(PlusEvent::query()->count())->toBe(1);
 });
 
 it('asks RevenueCat to retry a transfer while its API can’t be reached', function () {

@@ -1,6 +1,7 @@
 import { ApiError, type ApiClient } from '@/api/client';
 import type {
   DiscoverSection,
+  EpisodeAccess,
   EpisodeSummary,
   FeedItem,
   FeedQuery,
@@ -12,6 +13,8 @@ import type {
   SeriesResponse,
   Viewer,
 } from '@/api/types';
+
+import { createFakeRevenueCat, type FakeRevenueCat } from './fake-purchases';
 
 export function aViewer(overrides: Partial<Viewer> = {}): Viewer {
   return {
@@ -121,6 +124,13 @@ export type FakeCatalogue = {
   feed?: FeedItem[];
   /** Overrides playback's answer for a granted Episode, by Episode id (e.g. `available_cuts`). */
   playback?: Record<number, Partial<Playback>>;
+  /**
+   * RevenueCat, which the backend mirrors: a Viewer starts with the Plus it
+   * records for them, and POST /me/plus/refresh reads it again. A Viewer with
+   * Plus gets every Locked episode as granted, in the feed, on the Series page
+   * and in playback.
+   */
+  revenueCat?: FakeRevenueCat;
 };
 
 /**
@@ -129,7 +139,13 @@ export type FakeCatalogue = {
  * the API never issued gets a 401. Each endpoint is a jest.fn, so a test can
  * override one (`api.getMe.mockRejectedValueOnce(...)`) or check it was called.
  */
-export function createFakeApi({ discover = [], series = [], feed = [], playback = {} }: FakeCatalogue = {}) {
+export function createFakeApi({
+  discover = [],
+  series = [],
+  feed = [],
+  playback = {},
+  revenueCat = createFakeRevenueCat(),
+}: FakeCatalogue = {}) {
   const viewers = new Map<string, Viewer>();
   const viewerIdByInstall = new Map<string, string>();
   const viewerIdByToken = new Map<string, string>();
@@ -143,13 +159,33 @@ export function createFakeApi({ discover = [], series = [], feed = [], playback 
     return viewer;
   }
 
+  /** The Viewer with the Plus RevenueCat records for them now. */
+  function mirrorPlus(viewer: Viewer): Viewer {
+    const plus = revenueCat.plusOf(viewer.id);
+    return {
+      ...viewer,
+      has_plus: plus !== null && plus.active !== false,
+      plus_expires_at: plus?.expires_at ?? null,
+      plus_will_renew: plus?.will_renew ?? false,
+    };
+  }
+
+  /** Episode access for this Viewer: Plus unlocks every Locked episode. */
+  function accessFor(viewer: Viewer, access: EpisodeAccess): EpisodeAccess {
+    return access === 'locked' && viewer.has_plus ? 'granted' : access;
+  }
+
+  function withAccess<T extends { episode: EpisodeSummary }>(viewer: Viewer, item: T): T {
+    return { ...item, episode: { ...item.episode, access: accessFor(viewer, item.episode.access) } };
+  }
+
   return {
     registerViewer: jest.fn(async ({ install_id }: Parameters<ApiClient['registerViewer']>[0]) => {
       let id = viewerIdByInstall.get(install_id);
       if (!id) {
         id = `viewer-${viewerIdByInstall.size + 1}`;
         viewerIdByInstall.set(install_id, id);
-        viewers.set(id, aViewer({ id }));
+        viewers.set(id, mirrorPlus(aViewer({ id })));
       }
       const token = `token-${++tokensIssued}`;
       viewerIdByToken.set(token, id);
@@ -157,6 +193,12 @@ export function createFakeApi({ discover = [], series = [], feed = [], playback 
     }),
 
     getMe: jest.fn(async (token: string) => ({ viewer: viewerFor(token) })),
+
+    refreshPlus: jest.fn(async (token: string) => {
+      const viewer = mirrorPlus(viewerFor(token));
+      viewers.set(viewer.id, viewer);
+      return { viewer };
+    }),
 
     updateMe: jest.fn(async (token: string, changes: Parameters<ApiClient['updateMe']>[1]) => {
       const viewer = { ...viewerFor(token), ...changes };
@@ -170,23 +212,27 @@ export function createFakeApi({ discover = [], series = [], feed = [], playback 
     }),
 
     getSeries: jest.fn(async (token: string, slug: string) => {
-      viewerFor(token);
+      const viewer = viewerFor(token);
       const found = series.find((response) => response.series.slug === slug);
       if (!found) {
         throw new ApiError(404, { message: 'Not Found' });
       }
-      return found;
+      return {
+        ...found,
+        episodes: found.episodes.map((episode) => ({ ...episode, access: accessFor(viewer, episode.access) })),
+      };
     }),
 
     getFeed: jest.fn(async (token: string, { from_episode }: FeedQuery = {}) => {
-      viewerFor(token);
+      const viewer = viewerFor(token);
       const start = feed.findIndex((item) => item.episode.id === from_episode);
-      return { items: start === -1 ? feed : feed.slice(start) };
+      return { items: (start === -1 ? feed : feed.slice(start)).map((item) => withAccess(viewer, item)) };
     }),
 
     startPlayback: jest.fn(async (token: string, episodeId: number, { cut }: PlaybackRequest = {}) => {
       const viewer = viewerFor(token);
-      const item = feed.find((candidate) => candidate.episode.id === episodeId);
+      const found = feed.find((candidate) => candidate.episode.id === episodeId);
+      const item = found && withAccess(viewer, found);
       if (item?.episode.access === 'locked') {
         throw new ApiError(402, {
           paywall: {

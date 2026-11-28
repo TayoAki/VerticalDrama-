@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 
 import { createApiClient, type ApiClient } from '@/api/client';
 
@@ -7,6 +8,7 @@ import type { Links } from './links';
 import type { Player } from './player';
 import type { Purchases } from './purchases';
 import type { Push } from './push';
+import { createRevenueCatPurchases } from './revenuecat-purchases';
 import { secureStorage, type Storage } from './storage';
 
 /** Everything outside the app that it talks to. Tests swap each one for a fake. */
@@ -37,9 +39,22 @@ function defaultPlayer(): Player {
   return appPlayer;
 }
 
+let appPurchases: Purchases | null = null;
+
+/** RevenueCat with this platform's public SDK key, created the first time it's needed. */
+function defaultPurchases(): Purchases {
+  appPurchases ??= createRevenueCatPurchases({
+    apiKey:
+      Platform.OS === 'android'
+        ? process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY
+        : process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY,
+  });
+  return appPurchases;
+}
+
 /**
  * Provides every boundary to the app: the real adapter unless `overrides`
- * supplies one. Purchases, push and links have no real adapter yet.
+ * supplies one. Push and links have no real adapter yet.
  */
 export function AppProviders({ overrides = {}, children }: { overrides?: Partial<Boundaries>; children: ReactNode }) {
   const boundaries = useMemo(
@@ -48,6 +63,7 @@ export function AppProviders({ overrides = {}, children }: { overrides?: Partial
       api: overrides.api ?? createDefaultApi(),
       storage: overrides.storage ?? secureStorage,
       player: overrides.player ?? defaultPlayer(),
+      purchases: overrides.purchases ?? defaultPurchases(),
     }),
     [overrides],
   );

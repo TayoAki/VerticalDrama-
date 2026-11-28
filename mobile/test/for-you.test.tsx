@@ -231,27 +231,28 @@ describe('For You', () => {
     await waitFor(() => expect(player.source?.url).toBe('https://bunny.test/episode-103/playlist.m3u8'));
   });
 
-  it('starts an Episode afresh when the Viewer swipes back to it from a Locked one', async () => {
+  it('starts the Episode before a Locked one afresh when the Viewer closes the paywall', async () => {
     const api = createFakeApi({ feed: missMalfoid([7, 8]), playback: { 107: { resume_at_seconds: 0 } } });
     const player = createFakePlayer();
     const user = userEvent.setup();
     await renderApp({ api, player });
     await waitFor(() => expect(player.isPlaying()).toBe(true));
     await swipeToPage(user, 1);
-    expect(await screen.findByText('EP 8 of 20')).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: 'Close' })).toBeOnTheScreen();
     player.play.mockClear();
     player.load.mockClear();
 
-    await swipeToPage(user, 0);
+    await user.press(screen.getByRole('button', { name: 'Close' }));
 
     expect(await screen.findByText('EP 7 of 20')).toBeOnTheScreen();
-    await waitFor(() => expect(player.isPlaying()).toBe(true));
+    await user.press(await screen.findByRole('button', { name: 'Play' }));
+    expect(player.isPlaying()).toBe(true);
     expect(playbackRequests(api)).toEqual([107, 107]);
     // It plays only once the fresh playback has loaded, never the old one first.
     expect(player.play.mock.invocationCallOrder[0]).toBeGreaterThan(player.load.mock.invocationCallOrder[0]!);
   });
 
-  it('shows a Locked episode with Unlock instead of playing it', async () => {
+  it('opens the paywall instead of playing a Locked episode', async () => {
     const api = createFakeApi({ feed: missMalfoid([7, 8, 9]) });
     const player = createFakePlayer();
     const user = userEvent.setup();
@@ -260,10 +261,20 @@ describe('For You', () => {
 
     await swipeToPage(user, 1);
 
-    expect(await screen.findByText('EP 8 of 20')).toBeOnTheScreen();
-    expect(screen.getByText('Unlock the rest of Miss Malfoid with Headcanon Plus.')).toBeOnTheScreen();
+    await waitFor(() => expect(screen).toHavePathname('/paywall'));
+    expect(screen).toHaveSearchParams({ series_id: '1', episode_number: '8' });
     expect(player.isPlaying()).toBe(false);
     expect(playbackRequests(api)).toEqual([107]);
+  });
+
+  it('keeps a Locked episode’s Unlock button when nothing before it can play', async () => {
+    const api = createFakeApi({ feed: missMalfoid([8, 9]) });
+    const user = userEvent.setup();
+    await renderApp({ api });
+    await user.press(await screen.findByRole('button', { name: 'Close' }));
+
+    expect(await screen.findByText('Unlock the rest of Miss Malfoid with Headcanon Plus.')).toBeOnTheScreen();
+    expect(screen.getByText('EP 8 of 20')).toBeOnTheScreen();
 
     await user.press(screen.getByRole('button', { name: 'Unlock' }));
 

@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useFocusEffect, useIsFocused } from 'expo-router';
+import { useFocusEffect, useIsFocused, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Dimensions,
@@ -26,24 +26,36 @@ const AUTO_ADVANCE_SECONDS = 3;
  * The For You pager (flows 1 and 2): one Episode per full-screen page, swiped
  * vertically. Only the page on screen plays. When an Episode ends, the next
  * starts after a 3-second countdown the Viewer can cancel.
+ *
+ * Landing on a Locked episode opens the paywall instead of playing (flow 5).
+ * Closing it without buying goes back to the last Episode the Viewer can
+ * play, paused at its Cliffhanger. Buying reloads the feed at the Locked
+ * episode (the paywall does that), which then plays.
  */
 export function FeedPager({ items }: { items: FeedItem[] }) {
   const focused = useIsFocused();
+  const router = useRouter();
+  const navigation = useNavigation();
   const list = useRef<FlatList<FeedItem>>(null);
   const [pageHeight, setPageHeight] = useState(() => Dimensions.get('window').height);
   const [activeIndex, setActiveIndex] = useState(0);
   const [visit, setVisit] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [startAt, setStartAt] = useState<'resume' | 'cliffhanger'>('resume');
   const [countdown, setCountdown] = useState<number | null>(null);
+  // The visit whose Locked episode opened the paywall, so it opens once per landing.
+  const paywallVisit = useRef<number | null>(null);
   const hint = useSwipeHint(items.length > 1);
   const dismissHint = hint.dismiss;
   const hasNext = activeIndex + 1 < items.length;
 
   const goTo = useCallback(
-    (index: number) => {
+    (index: number, { atCliffhanger = false }: { atCliffhanger?: boolean } = {}) => {
       setActiveIndex(index);
       setVisit((count) => count + 1);
-      setPaused(false);
+      // Back at a Cliffhanger the Viewer has seen, the Episode waits for them to press Play.
+      setPaused(atCliffhanger);
+      setStartAt(atCliffhanger ? 'cliffhanger' : 'resume');
       setCountdown(null);
       dismissHint();
     },
@@ -54,6 +66,7 @@ export function FeedPager({ items }: { items: FeedItem[] }) {
     item: items[activeIndex],
     next: items[activeIndex + 1],
     visit,
+    startAt,
     playing: focused && !paused,
     onEnd: () => {
       if (hasNext) {
@@ -80,6 +93,41 @@ export function FeedPager({ items }: { items: FeedItem[] }) {
 
   // Leaving For You cancels a countdown, so nothing advances off screen.
   useFocusEffect(useCallback(() => () => setCountdown(null), []));
+
+  // Reaching a Locked episode opens the paywall (a 402 from playback counts too).
+  const locked = playback.state === 'locked' ? items[activeIndex] : undefined;
+  useEffect(() => {
+    if (!focused || !locked || paywallVisit.current === visit) {
+      return;
+    }
+    paywallVisit.current = visit;
+    router.push({
+      pathname: '/paywall',
+      params: { series_id: String(locked.series.id), episode_number: String(locked.episode.number) },
+    });
+  }, [router, focused, locked, visit]);
+
+  // Back from that paywall still locked: return to the last Episode before it
+  // that plays, at its Cliffhanger, with no other offer (ADR 0004).
+  const latest = useRef({ locked, visit, items, activeIndex });
+  useEffect(() => {
+    latest.current = { locked, visit, items, activeIndex };
+  });
+  useEffect(
+    () =>
+      navigation.addListener('focus', () => {
+        const now = latest.current;
+        if (!now.locked || paywallVisit.current !== now.visit) {
+          return;
+        }
+        const previous = now.items.slice(0, now.activeIndex).findLastIndex((item) => item.episode.access === 'granted');
+        if (previous !== -1) {
+          list.current?.scrollToIndex({ index: previous, animated: false });
+          goTo(previous, { atCliffhanger: true });
+        }
+      }),
+    [navigation, goTo],
+  );
 
   const onSettle = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, layoutMeasurement } = event.nativeEvent;

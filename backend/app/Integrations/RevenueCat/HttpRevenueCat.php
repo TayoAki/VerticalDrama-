@@ -49,10 +49,9 @@ final readonly class HttpRevenueCat implements RevenueCat
             return PlusEntitlement::none($asOf);
         }
 
+        // Keyed by store product id; a Google Play base plan is a separate `product_plan_identifier`.
         $productId = $entitlement['product_identifier'];
-        // Google Play products made after February 2023 can be named `subscription:base-plan`.
-        $subscriptions = $customer['subscriber']['subscriptions'] ?? [];
-        $subscription = $subscriptions[$productId] ?? $subscriptions[strtok($productId, ':')] ?? null;
+        $subscription = $customer['subscriber']['subscriptions'][$productId] ?? null;
 
         return new PlusEntitlement(
             // Access lasts through a billing grace period, which ends after the paid period.

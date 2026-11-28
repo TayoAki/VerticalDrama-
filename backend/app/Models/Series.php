@@ -7,8 +7,10 @@ namespace App\Models;
 use App\Domain\Catalogue\SeriesStatus;
 use App\Domain\Catalogue\Trope;
 use Carbon\CarbonImmutable;
+use Closure;
 use Database\Factories\SeriesFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -89,6 +91,27 @@ class Series extends Model
     public function partner(): BelongsTo
     {
         return $this->belongsTo(Partner::class);
+    }
+
+    /**
+     * Every Viewer's save of this Series to My List.
+     *
+     * @return HasMany<SavedSeries, $this>
+     */
+    public function saves(): HasMany
+    {
+        return $this->hasMany(SavedSeries::class);
+    }
+
+    /**
+     * For `withExists()` or `loadExists()`: sets `saved`, whether the Series is
+     * in the Viewer's My List, which every SeriesCard shows.
+     *
+     * @return array<string, Closure(Builder<SavedSeries>): mixed>
+     */
+    public static function savedBy(Viewer $viewer): array
+    {
+        return ['saves as saved' => fn (Builder $query) => $query->whereBelongsTo($viewer)];
     }
 
     public function isLive(): bool

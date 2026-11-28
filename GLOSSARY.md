@@ -91,6 +91,10 @@ A **Viewer**'s request to be notified when a **Coming soon** **Series** goes **L
 The **Episode** and position where a **Viewer** last stopped watching a **Series**.
 _Avoid_: bookmark (bookmarks are **My List**)
 
+**Continue watching**:
+The **Live** **Series** a **Viewer** has started and not finished, each at its **Resume point**, most recently watched first. A **Series** is finished when the **Viewer** completed the last **Episode** they watched and has none after it left to finish. Removing one hides it, without touching progress, until the **Viewer** watches it again.
+_Avoid_: history, recently watched
+
 **My List**:
 The **Series** a **Viewer** has saved.
 _Avoid_: favourites, bookmarks, watchlist

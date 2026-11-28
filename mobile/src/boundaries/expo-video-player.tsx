@@ -10,7 +10,8 @@ import type { Player } from './player';
  */
 export function createExpoVideoPlayer(): Player {
   const video = createVideoPlayer(null);
-  video.timeUpdateEventInterval = 1;
+  // Four times a second, so the vote card stops the Episode within a quarter second of its Cliffhanger.
+  video.timeUpdateEventInterval = 0.25;
   video.loop = false;
 
   // A seek before the new source has loaded can be lost, so it waits for the load.

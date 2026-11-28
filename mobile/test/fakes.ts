@@ -1,5 +1,6 @@
 import { ApiError, type ApiClient } from '@/api/client';
 import type {
+  CastBallotRequest,
   DiscoverSection,
   EpisodeSummary,
   FeedItem,
@@ -11,6 +12,7 @@ import type {
   SeriesDetail,
   SeriesResponse,
   Viewer,
+  Vote,
 } from '@/api/types';
 
 export function aViewer(overrides: Partial<Viewer> = {}): Viewer {
@@ -105,6 +107,45 @@ export function aPlayback(episodeId: number, overrides: Partial<Playback> = {}):
   };
 }
 
+/**
+ * A Vote as the backend holds it. Each Option's `ballot_count` is the true
+ * count, which the fake API hides until the Viewer votes or the Vote closes,
+ * as the backend does. Option ids are 11 and 12 unless overridden.
+ */
+export function aVote(overrides: Partial<Vote> = {}): Vote {
+  return {
+    id: 1,
+    question: 'Paired with Harry for the year. What does she do?',
+    status: 'open',
+    closes_at: null,
+    options: [
+      { id: 11, label: '“Professor, I want a new partner.”', ballot_count: 2 },
+      { id: 12, label: 'She shrinks his ego. Literally.', ballot_count: 4 },
+    ],
+    my_option_id: null,
+    winning_option_id: null,
+    ...overrides,
+  };
+}
+
+/** A Vote as the Viewer may see it: counts and percentages only once they voted or it closed. */
+function asSeenByViewer(vote: Vote): Vote {
+  const { total_ballots: _total, ...rest } = vote;
+  if (vote.my_option_id === null && vote.status !== 'closed') {
+    return { ...rest, options: vote.options.map(({ id, label }) => ({ id, label })) };
+  }
+  const total = vote.options.reduce((sum, option) => sum + (option.ballot_count ?? 0), 0);
+  return {
+    ...rest,
+    options: vote.options.map((option) => ({
+      ...option,
+      ballot_count: option.ballot_count ?? 0,
+      percent: total === 0 ? 0 : Math.round(((option.ballot_count ?? 0) * 100) / total),
+    })),
+    total_ballots: total,
+  };
+}
+
 /** What the fake API's catalogue endpoints answer. */
 export type FakeCatalogue = {
   /** GET /discover's sections, in the order the backend would send them. */
@@ -121,6 +162,12 @@ export type FakeCatalogue = {
   feed?: FeedItem[];
   /** Overrides playback's answer for a granted Episode, by Episode id (e.g. `available_cuts`). */
   playback?: Record<number, Partial<Playback>>;
+  /**
+   * Each Episode's Vote (see `aVote`), by Episode id. POST /votes/{id}/ballots
+   * counts a Ballot in it like the backend: 403 unless the feed lists the
+   * Episode as granted, 422 once closed, 409 after the Viewer voted.
+   */
+  votes?: Record<number, Vote>;
 };
 
 /**
@@ -129,7 +176,8 @@ export type FakeCatalogue = {
  * the API never issued gets a 401. Each endpoint is a jest.fn, so a test can
  * override one (`api.getMe.mockRejectedValueOnce(...)`) or check it was called.
  */
-export function createFakeApi({ discover = [], series = [], feed = [], playback = {} }: FakeCatalogue = {}) {
+export function createFakeApi({ discover = [], series = [], feed = [], playback = {}, votes = {} }: FakeCatalogue = {}) {
+  const votesByEpisode = new Map(Object.entries(votes).map(([episodeId, vote]) => [Number(episodeId), vote]));
   const viewers = new Map<string, Viewer>();
   const viewerIdByInstall = new Map<string, string>();
   const viewerIdByToken = new Map<string, string>();
@@ -208,6 +256,38 @@ export function createFakeApi({ discover = [], series = [], feed = [], playback 
 
     saveProgress: jest.fn(async (token: string, _episodeId: number, _body: ProgressRequest) => {
       viewerFor(token);
+    }),
+
+    getEpisodeVote: jest.fn(async (token: string, episodeId: number) => {
+      viewerFor(token);
+      const vote = votesByEpisode.get(episodeId);
+      return { vote: vote ? asSeenByViewer(vote) : null };
+    }),
+
+    castBallot: jest.fn(async (token: string, voteId: number, { option_id }: CastBallotRequest) => {
+      viewerFor(token);
+      const [episodeId, vote] = [...votesByEpisode].find(([, candidate]) => candidate.id === voteId) ?? [];
+      if (episodeId === undefined || vote === undefined) {
+        throw new ApiError(404, { message: 'Not Found' });
+      }
+      if (feed.find((item) => item.episode.id === episodeId)?.episode.access !== 'granted') {
+        throw new ApiError(403, { message: 'Only Viewers who can watch this Episode vote on it.' });
+      }
+      if (vote.status === 'closed') {
+        throw new ApiError(422, { message: 'This Vote has closed.' });
+      }
+      if (vote.my_option_id !== null) {
+        throw new ApiError(409, { message: 'You already voted.' });
+      }
+      const counted: Vote = {
+        ...vote,
+        my_option_id: option_id,
+        options: vote.options.map((option) =>
+          option.id === option_id ? { ...option, ballot_count: (option.ballot_count ?? 0) + 1 } : option,
+        ),
+      };
+      votesByEpisode.set(episodeId, counted);
+      return { vote: asSeenByViewer(counted) };
     }),
   } satisfies ApiClient;
 }

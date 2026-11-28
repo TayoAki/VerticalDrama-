@@ -3,9 +3,12 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\BunnyWebhookController;
+use App\Http\Controllers\Api\V1\ContinueWatchingController;
 use App\Http\Controllers\Api\V1\DiscoverController;
 use App\Http\Controllers\Api\V1\FeedController;
+use App\Http\Controllers\Api\V1\LikeController;
 use App\Http\Controllers\Api\V1\MeController;
+use App\Http\Controllers\Api\V1\MyListController;
 use App\Http\Controllers\Api\V1\PlaybackController;
 use App\Http\Controllers\Api\V1\SeriesController;
 use App\Http\Controllers\Api\V1\ViewerController;
@@ -26,5 +29,13 @@ Route::prefix('v1')->group(function () {
         Route::get('feed', [FeedController::class, 'index']);
         Route::post('episodes/{episode}/playback', [PlaybackController::class, 'store']);
         Route::put('episodes/{episode}/progress', [WatchProgressController::class, 'update']);
+
+        Route::put('episodes/{episode}/like', [LikeController::class, 'update']);
+        Route::delete('episodes/{episode}/like', [LikeController::class, 'destroy']);
+        Route::put('series/{series}/save', [MyListController::class, 'update']);
+        Route::delete('series/{series}/save', [MyListController::class, 'destroy']);
+        Route::get('my-list', [MyListController::class, 'index']);
+        Route::get('continue-watching', [ContinueWatchingController::class, 'index']);
+        Route::delete('continue-watching/{series}', [ContinueWatchingController::class, 'destroy']);
     });
 });

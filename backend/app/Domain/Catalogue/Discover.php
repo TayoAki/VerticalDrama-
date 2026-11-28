@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Catalogue;
 
 use App\Models\Series;
+use App\Models\Viewer;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -14,13 +15,16 @@ use Illuminate\Database\Eloquent\Collection;
 final class Discover
 {
     /**
+     * The Series come loaded for the Viewer's SeriesCards.
+     *
      * @return list<DiscoverSection>
      */
-    public function sections(): array
+    public function sections(Viewer $viewer): array
     {
         /** @var Collection<int, Series> $series */
         $series = Series::query()
             ->withCount('droppedEpisodes')
+            ->withExists(Series::savedBy($viewer))
             ->orderByRaw('case when status = ? then 0 else 1 end', [SeriesStatus::Live->value])
             ->orderBy('sort_order')
             ->orderBy('id')

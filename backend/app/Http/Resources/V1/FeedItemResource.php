@@ -26,9 +26,8 @@ final class FeedItemResource extends JsonResource
             'episode' => EpisodeSummaryResource::make($this->resource),
             'series' => SeriesCardResource::make($series),
             'episode_count' => $series->dropped_episodes_count,
-            // Likes (ticket 07) and Votes (ticket 06) fill these in.
-            'like_count' => 0,
-            'liked' => false,
+            'like_count' => $this->likes_count,
+            'liked' => (bool) $this->liked,
             'share_url' => rtrim((string) config('app.url'), '/')."/s/{$series->slug}/e/{$this->number}",
             // The Series poster, not a frame of the Episode: a Bunny thumbnail's
             // token covers the whole video directory, playlist included, so one

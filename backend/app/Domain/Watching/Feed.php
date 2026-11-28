@@ -28,7 +28,8 @@ final class Feed
 
     /**
      * Each Episode comes with its `series` (counting its dropped Episodes),
-     * its `cuts` and the Viewer's `watchProgress`.
+     * its `cuts`, the Viewer's `watchProgress`, `likes_count` and whether the
+     * Viewer `liked` it.
      *
      * A `$fromEpisodeId` the Viewer can't see (unknown, or before its Drop)
      * is ignored, so a stale link still opens the feed.
@@ -48,13 +49,15 @@ final class Feed
             return new Collection;
         }
 
-        $series->loadCount('droppedEpisodes');
+        $series->loadCount('droppedEpisodes')->loadExists(Series::savedBy($viewer));
         $episodes = $series->droppedEpisodes()
             ->with(['cuts', 'watchProgress' => fn ($query) => $query->whereBelongsTo($viewer)])
+            ->withCount('likes')
+            ->withExists(['likes as liked' => fn ($query) => $query->whereBelongsTo($viewer)])
             ->get();
 
         $start = $from === null
-            ? $this->resumeIndex($episodes, $viewer)
+            ? ResumePoint::in($episodes, $viewer)?->index ?? 0
             : $episodes->search(fn (Episode $episode) => $episode->is($from));
 
         return $episodes->slice($start, self::LENGTH)->values();
@@ -70,33 +73,5 @@ final class Feed
             ->first()
             ?->episode
             ->series;
-    }
-
-    /**
-     * Where the Viewer's Resume point is in the Series' Episodes: the Episode
-     * they last reported progress in, or, once they completed it, the first
-     * Episode after it they haven't completed. With nothing left, it stays on
-     * the last one watched; with no progress at all, it is episode 1.
-     *
-     * @param  Collection<int, Episode>  $episodes
-     */
-    private function resumeIndex(Collection $episodes, Viewer $viewer): int
-    {
-        $lastWatched = $episodes
-            ->filter(fn (Episode $episode) => $episode->progressOf($viewer) !== null)
-            ->sortByDesc(fn (Episode $episode) => [$episode->progressOf($viewer)->updated_at, $episode->progressOf($viewer)->id])
-            ->keys()
-            ->first();
-        if ($lastWatched === null) {
-            return 0;
-        }
-        if (! $episodes[$lastWatched]->progressOf($viewer)->isCompleted()) {
-            return $lastWatched;
-        }
-
-        $next = $episodes->slice($lastWatched + 1)
-            ->search(fn (Episode $episode) => ! ($episode->progressOf($viewer)?->isCompleted() ?? false));
-
-        return $next === false ? $lastWatched : $next;
     }
 }

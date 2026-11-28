@@ -1,0 +1,3 @@
+# Laravel API and Filament CMS, hosted on Laravel Cloud
+
+The backend is a single Laravel app. It serves the mobile API, the Filament admin CMS that Staff use to publish Series, Episodes and Votes, and the web landing pages that ads link to. It's hosted on Laravel Cloud, with managed Postgres, a queue worker and the scheduler. We chose one Laravel app over a headless BaaS (Supabase, Firebase) because Filament gives us the CMS almost for free, and Laravel Cloud runs queues and scheduled jobs without extra infrastructure. Railway remains a fallback host: the app has no Laravel Cloud–only dependencies.

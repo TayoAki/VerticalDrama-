@@ -98,3 +98,13 @@ _Avoid_: history, recently watched
 **My List**:
 The **Series** a **Viewer** has saved.
 _Avoid_: favourites, bookmarks, watchlist
+
+## Trust
+
+**Report**:
+A **Viewer**'s flag on an **Episode** (intellectual property, a character who looks under 18, adult content, "not for me" or something else). It waits in **Staff**'s queue as *open* until they *resolve* it (they acted, perhaps by taking the **Episode** down) or *dismiss* it.
+_Avoid_: complaint, flag, ticket
+
+**Taken down**:
+An **Episode** **Staff** removed, usually from a **Report**. Its **Episode access** is *unavailable* until **Staff** put it back up.
+_Avoid_: banned, hidden, unpublished

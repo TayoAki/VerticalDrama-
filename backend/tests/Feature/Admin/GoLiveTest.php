@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 use App\Filament\Resources\Series\Pages\EditSeries;
+use App\Jobs\SendGoLiveReminders;
 use App\Models\PushToken;
 use App\Models\Reminder;
 use App\Models\Series;
 use App\Models\User;
 use App\Models\Viewer;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
 /*
@@ -59,10 +61,30 @@ it('stops pushing to a device Expo says is gone, at once or in its receipt', fun
     expoPush()->uninstallBeforeDelivery('ExponentPushToken[turned-off]');
 
     goLiveInTheCms($this->series);
-    expect(pushedTokens())->toBe(['ExponentPushToken[phone]', 'ExponentPushToken[turned-off]']);
+    expect(pushedTokens())->toBe(['ExponentPushToken[phone]', 'ExponentPushToken[turned-off]'])
+        ->and(expoPush()->refused())->toHaveCount(1);
 
     goLiveInTheCms($theDuelist);
-    expect(pushedTokens())->toBe(['ExponentPushToken[phone]', 'ExponentPushToken[phone]', 'ExponentPushToken[turned-off]']);
+    expect(pushedTokens())->toBe(['ExponentPushToken[phone]', 'ExponentPushToken[phone]', 'ExponentPushToken[turned-off]'])
+        // Not even tried again.
+        ->and(expoPush()->refused())->toHaveCount(1);
+});
+
+it('keeps the Reminders when Staff switch the Series back before the pushes go out', function () {
+    $viewer = viewerWithReminder('ExponentPushToken[phone-a]');
+    Queue::fake();
+    goLiveInTheCms($this->series);
+    Livewire::test(EditSeries::class, ['record' => $this->series->getRouteKey()])
+        ->fillForm(['status' => 'coming_soon'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    // The queue worker gets to the job only now.
+    Queue::pushed(SendGoLiveReminders::class)->each(fn (SendGoLiveReminders $job) => app()->call([$job, 'handle']));
+
+    expect(expoPush()->sent())->toBe([]);
+    actingAsViewer($viewer);
+    $this->getJson('/api/v1/series/family-business')->assertOk()->assertJsonPath('series.reminded', true);
 });
 
 it('pushes once: saving the Series again while it is Live sends nothing more', function () {

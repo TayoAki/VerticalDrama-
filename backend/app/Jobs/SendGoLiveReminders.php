@@ -35,7 +35,7 @@ final class SendGoLiveReminders implements ShouldBeUnique, ShouldQueue
     public function handle(NotifyViewers $notifyViewers): void
     {
         // Staff may have switched it back before the job ran: keep the Reminders for the real launch.
-        if (! $this->series->isLive()) {
+        if (! $this->series->refresh()->isLive()) {
             return;
         }
 

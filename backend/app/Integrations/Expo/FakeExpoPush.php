@@ -6,7 +6,8 @@ namespace App\Integrations\Expo;
 
 /**
  * An in-memory Expo push service for tests. It accepts every message except
- * those to devices `uninstall()` names, and records what it accepted.
+ * those to devices `uninstall()` names, and records what it accepted and what
+ * it refused.
  */
 final class FakeExpoPush implements ExpoPush
 {
@@ -22,14 +23,15 @@ final class FakeExpoPush implements ExpoPush
     /** @var array<string, true> tokens Expo accepts but whose receipts say DeviceNotRegistered */
     private array $uninstalledBeforeDelivery = [];
 
-    /** @var list<list<string>> the receipt ids asked about, per call */
-    private array $receiptRequests = [];
+    /** @var list<PushMessage> */
+    private array $refused = [];
 
     public function send(array $messages): array
     {
         $tickets = [];
         foreach ($messages as $message) {
             if (isset($this->uninstalled[$message->to])) {
+                $this->refused[] = $message;
                 $tickets[] = new PushTicket(null, 'DeviceNotRegistered');
 
                 continue;
@@ -45,8 +47,6 @@ final class FakeExpoPush implements ExpoPush
 
     public function receipts(array $receiptIds): array
     {
-        $this->receiptRequests[] = $receiptIds;
-
         $receipts = [];
         foreach ($receiptIds as $receiptId) {
             $token = $this->tokensByReceipt[$receiptId] ?? null;
@@ -89,10 +89,12 @@ final class FakeExpoPush implements ExpoPush
     }
 
     /**
-     * @return list<list<string>>
+     * Every message Expo refused because its device is gone (see `uninstall`), in order.
+     *
+     * @return list<PushMessage>
      */
-    public function receiptRequests(): array
+    public function refused(): array
     {
-        return $this->receiptRequests;
+        return $this->refused;
     }
 }

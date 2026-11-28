@@ -42,9 +42,9 @@ describe('Discover', () => {
 
     expectAccessibleNames(await screen.findAllByRole('heading'), ['Discover', 'Enemies to lovers', 'Found family']);
     expectAccessibleNames(screen.getAllByRole('link'), [
-      'Miss Malfoid, Harry Potter, Live, 20 episodes',
-      'The Duelist, Harry Potter, Coming soon, drops Feb 12',
-      'Family Business, Supernatural, Coming soon, drops Jan 15',
+      'Miss Malfoid, Harry Potter, Enemies to lovers, Live, 20 episodes',
+      'The Duelist, Harry Potter, Enemies to lovers, Coming soon, drops Feb 12',
+      'Family Business, Supernatural, Found family, Coming soon, drops Jan 15',
     ]);
   });
 
@@ -54,6 +54,7 @@ describe('Discover', () => {
     const live = await screen.findByRole('link', { name: /^Miss Malfoid/ });
     expect(within(live).getByText('Live')).toBeOnTheScreen();
     expect(within(live).getByText('Harry Potter')).toBeOnTheScreen();
+    expect(within(live).getByText('Enemies to lovers')).toBeOnTheScreen();
 
     const comingSoon = screen.getByRole('link', { name: /^Family Business/ });
     expect(within(comingSoon).getByText('Coming soon · Jan 15')).toBeOnTheScreen();

@@ -1,4 +1,4 @@
-import { screen, userEvent, waitFor } from '@testing-library/react-native';
+import { screen, userEvent, waitFor, within } from '@testing-library/react-native';
 
 import { ApiError } from '@/api/client';
 
@@ -25,10 +25,28 @@ describe('My List', () => {
     expect(await screen.findByRole('heading', { name: 'My List' })).toBeOnTheScreen();
     await waitFor(() =>
       expectAccessibleNames(screen.getAllByRole('link'), [
-        'The Duelist, Harry Potter, Coming soon, drops Feb 12',
-        'Miss Malfoid, Harry Potter, Live, 20 episodes',
+        'The Duelist, Harry Potter, Enemies to lovers, Coming soon, drops Feb 12',
+        'Miss Malfoid, Harry Potter, Enemies to lovers, Live, 20 episodes',
       ]),
     );
+  });
+
+  it('shows each saved Series’ poster, World and Trope', async () => {
+    const familyBusiness = aSeriesCard({
+      id: 3,
+      slug: 'family-business',
+      title: 'Family Business',
+      world: 'Supernatural',
+      trope: 'found_family',
+      trope_label: 'Found family',
+      poster_url: 'https://headcanon.test/storage/posters/family-business.jpg',
+    });
+    await renderApp({ api: createFakeApi({ myList: [familyBusiness] }), initialUrl: '/my-list' });
+
+    const card = await screen.findByRole('link', { name: /^Family Business/ });
+    expect(within(card).getByText('Supernatural')).toBeOnTheScreen();
+    expect(within(card).getByText('Found family')).toBeOnTheScreen();
+    expect(within(card).getByRole('img', { name: 'Family Business poster' })).toBeOnTheScreen();
   });
 
   it('says how to fill it while it’s empty', async () => {

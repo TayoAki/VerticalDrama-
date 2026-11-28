@@ -11,8 +11,8 @@ import { ReminderButton } from './ReminderButton';
 const CARD_WIDTH = 132;
 
 /**
- * One Series in a Discover row (or the My List grid): poster, title, World and
- * whether it's Live yet. A Coming soon one has "Remind me" under it, beside
+ * One Series in a Discover row (or the My List grid): poster, title, World,
+ * Trope and whether it's Live yet (story 33). A Coming soon one has "Remind me" under it, beside
  * the link rather than inside it, so screen readers reach both.
  */
 export function SeriesCardTile({ series, width = CARD_WIDTH }: { series: SeriesCard; width?: number }) {
@@ -20,6 +20,7 @@ export function SeriesCardTile({ series, width = CARD_WIDTH }: { series: SeriesC
   const label = [
     series.title,
     series.world,
+    series.trope_label,
     ...(series.status === 'live'
       ? ['Live', episodeCount(series.episode_count)]
       : ['Coming soon', ...(series.drops_at ? [`drops ${formatDropDate(series.drops_at)}`] : [])]),
@@ -39,6 +40,9 @@ export function SeriesCardTile({ series, width = CARD_WIDTH }: { series: SeriesC
         </Text>
         <Text style={styles.world} numberOfLines={1}>
           {series.world}
+        </Text>
+        <Text style={styles.trope} numberOfLines={1}>
+          {series.trope_label}
         </Text>
         <Text style={[styles.availability, series.status === 'live' && styles.live]} numberOfLines={1}>
           {availability(series)}
@@ -68,6 +72,10 @@ const styles = StyleSheet.create({
   world: {
     color: colors.textMuted,
     fontSize: 13,
+  },
+  trope: {
+    color: colors.textMuted,
+    fontSize: 12,
   },
   availability: {
     color: colors.textMuted,

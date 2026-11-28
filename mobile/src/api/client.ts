@@ -1,0 +1,60 @@
+import type {
+  MeResponse,
+  RegisterViewerRequest,
+  RegisterViewerResponse,
+  UpdateMeRequest,
+} from './types';
+
+/** A response from the API with a status outside 2xx. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly body: unknown,
+  ) {
+    super(`Headcanon API responded ${status}`);
+    this.name = 'ApiError';
+  }
+}
+
+export function isUnauthorized(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401;
+}
+
+type RequestOptions = { token?: string; body?: unknown };
+
+/**
+ * The Headcanon API, one function per endpoint. Endpoints that need a Viewer
+ * take the bearer token first; screens reach them through `useViewerApi()`,
+ * which supplies the token and re-registers on a 401.
+ */
+export function createApiClient({ baseUrl, fetch: send = fetch }: { baseUrl: string; fetch?: typeof fetch }) {
+  async function request<T>(method: string, path: string, { token, body }: RequestOptions = {}): Promise<T> {
+    const response = await send(`${baseUrl}/api/v1${path}`, {
+      method,
+      headers: {
+        Accept: 'application/json',
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(token === undefined ? {} : { Authorization: `Bearer ${token}` }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+
+    const json: unknown = response.status === 204 ? undefined : await response.json().catch(() => undefined);
+    if (!response.ok) {
+      throw new ApiError(response.status, json);
+    }
+    return json as T;
+  }
+
+  return {
+    registerViewer: (body: RegisterViewerRequest) =>
+      request<RegisterViewerResponse>('POST', '/viewers', { body }),
+
+    getMe: (token: string) => request<MeResponse>('GET', '/me', { token }),
+
+    updateMe: (token: string, body: UpdateMeRequest) =>
+      request<MeResponse>('PATCH', '/me', { token, body }),
+  };
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;

@@ -1,0 +1,23 @@
+import { Stack, ThemeProvider } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+
+import { AppProviders, type Boundaries } from '@/boundaries/AppProviders';
+import { SessionProvider } from '@/session/SessionProvider';
+import { colors, navigationTheme } from '@/theme';
+
+/**
+ * The app's root layout. `app/_layout.tsx` renders it with the real
+ * boundaries; `test/render.tsx` renders it with fakes.
+ */
+export function Root({ boundaries }: { boundaries?: Partial<Boundaries> }) {
+  return (
+    <AppProviders overrides={boundaries}>
+      <ThemeProvider value={navigationTheme}>
+        <StatusBar style="light" />
+        <SessionProvider>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />
+        </SessionProvider>
+      </ThemeProvider>
+    </AppProviders>
+  );
+}

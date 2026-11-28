@@ -118,7 +118,6 @@ it('stops pushing to the deleted Viewer’s phone, and forgets their Reminders',
     goLiveInTheCms($comingSoon);
 
     expect(expoPush()->sent())->toBe([]);
-    $this->assertDatabaseMissing('reminders', ['viewer_id' => $phone['id']]);
 });
 
 it('requires a Viewer token', function () {

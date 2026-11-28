@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Models\Viewer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -102,4 +103,24 @@ function goLiveInTheCms(Series $series): void
         ->fillForm(['status' => 'live', 'adult_characters_confirmed' => true])
         ->call('save')
         ->assertHasNoFormErrors();
+}
+
+/**
+ * A table on a CMS page (by its `aria-label`), row by row, as Staff read it.
+ *
+ * @return list<list<string>>
+ */
+function revenueTable(Testable $page, string $name): array
+{
+    $document = new DOMDocument;
+    $document->loadHTML('<?xml encoding="utf-8"?>'.$page->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
+    $rows = (new DOMXPath($document))->query("//table[@aria-label='{$name}']//tr");
+
+    return collect($rows)
+        ->map(fn (DOMElement $row) => collect($row->childNodes)
+            ->filter(fn (DOMNode $cell) => $cell instanceof DOMElement)
+            ->map(fn (DOMElement $cell) => trim((string) preg_replace('/\s+/u', ' ', $cell->textContent)))
+            ->values()
+            ->all())
+        ->all();
 }

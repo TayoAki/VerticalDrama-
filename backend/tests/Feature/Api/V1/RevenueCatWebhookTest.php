@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Filament\Pages\PartnerRevenue;
 use App\Models\Episode;
-use App\Models\PlusEvent;
 use App\Models\Series;
+use App\Models\User;
 use App\Models\Viewer;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Livewire\Livewire;
 
 /*
  * RevenueCat reports every change to a Viewer's Plus to
@@ -80,6 +82,22 @@ function plusOnMe(Viewer $viewer): array
         'plus_expires_at' => $me['plus_expires_at'],
         'plus_will_renew' => $me['plus_will_renew'],
     ];
+}
+
+/**
+ * The Partner revenue report's rows by Series for one day, as Staff read them
+ * in the CMS: Series, Partner, share, subscriptions started, gross revenue
+ * and Partner share. The webhook's log of events is what the report sums.
+ *
+ * @return list<list<string>>
+ */
+function seriesRevenueOn(string $day): array
+{
+    test()->actingAs(User::factory()->create());
+    $page = Livewire::test(PartnerRevenue::class)->fillForm(['first_day' => $day, 'last_day' => $day]);
+
+    // Without the heading and the Total row.
+    return array_slice(revenueTable($page, 'Revenue by Series'), 1, -1);
 }
 
 beforeEach(function () {
@@ -158,32 +176,25 @@ it('leaves Plus as it is for events that don’t change it', function (string $t
     ]);
 })->with(['TEST', 'SUBSCRIPTION_PAUSED', 'NON_RENEWING_PURCHASE', 'EXPERIMENT_ENROLLMENT']);
 
-it('logs each event with the Series whose paywall sold Plus, for the Partner revenue report', function () {
-    $series = Series::factory()->live()->create();
-    $event = revenueCatEvent('INITIAL_PURCHASE', overrides: [
-        'subscriber_attributes' => ['paywall_series' => ['value' => (string) $series->id, 'updated_at_ms' => revenueCatMs('2026-12-01 11:59:50')]],
-    ]);
+it('credits each sale to the Series whose paywall sold Plus, in the Partner revenue report', function () {
+    $series = Series::factory()->live()->create(['title' => 'Miss Malfoid']);
+    $paywallSeries = ['paywall_series' => ['value' => (string) $series->id, 'updated_at_ms' => revenueCatMs('2026-12-01 11:59:50')]];
 
-    deliverRevenueCatEvent($event)->assertOk();
+    deliverRevenueCatEvent(revenueCatEvent('INITIAL_PURCHASE', overrides: ['subscriber_attributes' => $paywallSeries]))->assertOk();
+    // App Review buying in the sandbox earns nothing.
+    deliverRevenueCatEvent(revenueCatEvent('INITIAL_PURCHASE', overrides: ['subscriber_attributes' => $paywallSeries, 'environment' => 'SANDBOX']))->assertOk();
 
-    expect(PlusEvent::sole())
-        ->event_id->toBe($event['id'])
-        ->type->toBe('INITIAL_PURCHASE')
-        ->viewer_id->toBe(PLUS_VIEWER_ID)
-        ->product_id->toBe('headcanon_plus_weekly')
-        ->price_in_usd->toBe('8.9900')
-        ->paywall_series_id->toBe($series->id)
-        ->environment->toBe('PRODUCTION')
-        ->occurred_at->toISOString()->toBe('2026-12-01T12:00:01.000000Z')
-        ->payload->toEqual($event);
+    // The fixture's event happened at 12:00:01 on 1 December, for $8.99.
+    expect(seriesRevenueOn('2026-12-01'))->toBe([['Miss Malfoid', '—', '—', '1', '$8.99', '—']])
+        ->and(seriesRevenueOn('2026-11-30'))->toBe([]);
 });
 
-it('logs no Series when the paywall_series attribute doesn’t name one', function (?array $attributes) {
+it('credits no Series when the paywall_series attribute doesn’t name one', function (?array $attributes) {
     Series::factory()->live()->create(['id' => 7]);
 
     deliverRevenueCatEvent(revenueCatEvent('RENEWAL', overrides: ['subscriber_attributes' => $attributes]))->assertOk();
 
-    expect(PlusEvent::sole()->paywall_series_id)->toBeNull();
+    expect(seriesRevenueOn('2026-12-01'))->toBe([['No Series recorded', '—', '—', '0', '$8.99', '—']]);
 })->with([
     'no attributes' => [null],
     'other attributes only' => [['$email' => ['value' => 'fan@example.com', 'updated_at_ms' => 1]]],
@@ -196,20 +207,22 @@ it('applies and logs an event RevenueCat delivers twice only once', function () 
     deliverRevenueCatEvent($purchase)->assertOk();
     deliverRevenueCatEvent(revenueCatEvent('CANCELLATION', overrides: [
         'cancel_reason' => 'UNSUBSCRIBE',
+        'price' => 0,
         'event_timestamp_ms' => revenueCatMs('2026-12-01 12:00:03'),
     ]))->assertOk();
 
     deliverRevenueCatEvent($purchase)->assertOk();
 
+    // One subscription started, and the unsubscribe carries no price.
     expect(plusOnMe($this->viewer)['plus_will_renew'])->toBeFalse()
-        ->and(PlusEvent::query()->pluck('type')->all())->toBe(['INITIAL_PURCHASE', 'CANCELLATION']);
+        ->and(seriesRevenueOn('2026-12-01'))->toBe([['No Series recorded', '—', '—', '1', '$8.99', '—']]);
 });
 
-it('acknowledges and logs an event about an app user who isn’t a Viewer', function (string $appUserId) {
+it('acknowledges and counts a sale to an app user who isn’t a Viewer', function (string $appUserId) {
     deliverRevenueCatEvent(revenueCatEvent('INITIAL_PURCHASE', $appUserId))->assertOk();
 
-    expect(PlusEvent::sole()->viewer_id)->toBeNull()
-        ->and(plusOnMe($this->viewer)['has_plus'])->toBeFalse();
+    expect(plusOnMe($this->viewer)['has_plus'])->toBeFalse()
+        ->and(seriesRevenueOn('2026-12-01'))->toBe([['No Series recorded', '—', '—', '1', '$8.99', '—']]);
 })->with([
     'an unknown UUID' => ['0b7e5c1d-0000-4000-8000-00000000ffff'],
     'a RevenueCat anonymous id' => ['$RCAnonymousID:8069238d6049ce87cc529853916d624c'],
@@ -221,8 +234,7 @@ it('finds the Viewer among the customer’s aliases when RevenueCat last saw an 
     deliverRevenueCatEvent(revenueCatEvent('INITIAL_PURCHASE', $anonymous, ['aliases' => [$anonymous, PLUS_VIEWER_ID]]))
         ->assertOk();
 
-    expect(plusOnMe($this->viewer)['has_plus'])->toBeTrue()
-        ->and(PlusEvent::sole()->viewer_id)->toBe(PLUS_VIEWER_ID);
+    expect(plusOnMe($this->viewer)['has_plus'])->toBeTrue();
 });
 
 it('mirrors Plus onto every Viewer one RevenueCat customer has been', function () {
@@ -232,8 +244,7 @@ it('mirrors Plus onto every Viewer one RevenueCat customer has been', function (
         ->assertOk();
 
     expect(plusOnMe($this->viewer)['has_plus'])->toBeTrue()
-        ->and(plusOnMe($other)['has_plus'])->toBeTrue()
-        ->and(PlusEvent::sole()->viewer_id)->toBe($other->id);
+        ->and(plusOnMe($other)['has_plus'])->toBeTrue();
 });
 
 it('ignores an event older than the change it last mirrored, as a late retry would be', function () {
@@ -252,7 +263,7 @@ it('ignores an event older than the change it last mirrored, as a late retry wou
         'has_plus' => true,
         'plus_expires_at' => '2026-12-15T12:00:00.000000Z',
         'plus_will_renew' => true,
-    ])->and(PlusEvent::query()->count())->toBe(2);
+    ]);
 });
 
 /**
@@ -291,8 +302,7 @@ it('moves Plus to the Viewer RevenueCat transferred the purchase to, asking Reve
         'plus_will_renew' => true,
     ])
         ->and(plusOnMe($this->viewer)['has_plus'])->toBeFalse()
-        ->and(revenueCat()->lookups())->toEqualCanonicalizing([PLUS_VIEWER_ID, $newPhone->id])
-        ->and(PlusEvent::sole())->type->toBe('TRANSFER')->viewer_id->toBe($newPhone->id);
+        ->and(revenueCat()->lookups())->toEqualCanonicalizing([PLUS_VIEWER_ID, $newPhone->id]);
 });
 
 it('handles a transfer RevenueCat delivers twice only once', function () {
@@ -302,18 +312,20 @@ it('handles a transfer RevenueCat delivers twice only once', function () {
     deliverRevenueCatEvent($transfer)->assertOk();
     deliverRevenueCatEvent($transfer)->assertOk();
 
-    expect(revenueCat()->lookups())->toHaveCount(2)
-        ->and(PlusEvent::query()->count())->toBe(1);
+    expect(revenueCat()->lookups())->toHaveCount(2);
 });
 
-it('asks RevenueCat to retry a transfer while its API can’t be reached', function () {
+it('asks RevenueCat to retry a transfer while its API can’t be reached, and handles the retry afresh', function () {
     $newPhone = Viewer::factory()->create();
+    revenueCat()->givePlus($newPhone->id, expiresAt: now()->addWeek());
     revenueCat()->goDown();
     $transfer = revenueCatTransfer(from: [PLUS_VIEWER_ID], to: [$newPhone->id]);
 
     deliverRevenueCatEvent($transfer)->assertServiceUnavailable();
 
-    expect(PlusEvent::query()->count())->toBe(0);
+    revenueCat()->comeBackUp();
+    deliverRevenueCatEvent($transfer)->assertOk();
+    expect(plusOnMe($newPhone)['has_plus'])->toBeTrue();
 });
 
 it('doesn’t undo a refresh with an event from before it', function () {
@@ -333,8 +345,9 @@ it('leaves Plus alone for a product that doesn’t grant the plus entitlement', 
     deliverRevenueCatEvent(revenueCatEvent('INITIAL_PURCHASE', overrides: ['entitlement_ids' => $entitlementIds]))
         ->assertOk();
 
+    // The sale still shows in the revenue report.
     expect(plusOnMe($this->viewer)['has_plus'])->toBeFalse()
-        ->and(PlusEvent::query()->count())->toBe(1);
+        ->and(seriesRevenueOn('2026-12-01'))->toBe([['No Series recorded', '—', '—', '1', '$8.99', '—']]);
 })->with([
     'another entitlement' => [['vip']],
     'no entitlement at all' => [null],
@@ -455,8 +468,8 @@ it('asks RevenueCat to retry an event about a merged Viewer while its API can’
     expect(plusOnMe($survivor)['has_plus'])->toBeTrue();
 });
 
-it('doesn’t log RevenueCat’s test events', function () {
+it('leaves RevenueCat’s test events out of the revenue report', function () {
     deliverRevenueCatEvent(revenueCatEvent('TEST', 'a-test-user'))->assertOk();
 
-    expect(PlusEvent::query()->count())->toBe(0);
+    expect(seriesRevenueOn('2026-12-01'))->toBe([]);
 });

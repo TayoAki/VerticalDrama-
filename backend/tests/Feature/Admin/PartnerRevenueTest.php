@@ -75,26 +75,6 @@ function decemberSales(): void
 }
 
 /**
- * A table on the page, row by row, as Staff read it.
- *
- * @return list<list<string>>
- */
-function revenueTable(Testable $page, string $name): array
-{
-    $document = new DOMDocument;
-    $document->loadHTML('<?xml encoding="utf-8"?>'.$page->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
-    $rows = (new DOMXPath($document))->query("//table[@aria-label='{$name}']//tr");
-
-    return collect($rows)
-        ->map(fn (DOMElement $row) => collect($row->childNodes)
-            ->filter(fn (DOMNode $cell) => $cell instanceof DOMElement)
-            ->map(fn (DOMElement $cell) => trim((string) preg_replace('/\s+/u', ' ', $cell->textContent)))
-            ->values()
-            ->all())
-        ->all();
-}
-
-/**
  * The CSV the last action downloaded, row by row.
  *
  * @return list<list<string>>

@@ -7,6 +7,8 @@ use App\Http\Controllers\Api\V1\DiscoverController;
 use App\Http\Controllers\Api\V1\FeedController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\PlaybackController;
+use App\Http\Controllers\Api\V1\RefreshPlusController;
+use App\Http\Controllers\Api\V1\RevenueCatWebhookController;
 use App\Http\Controllers\Api\V1\SeriesController;
 use App\Http\Controllers\Api\V1\ViewerController;
 use App\Http\Controllers\Api\V1\WatchProgressController;
@@ -15,10 +17,13 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function () {
     Route::post('viewers', [ViewerController::class, 'store']);
     Route::post('webhooks/bunny', BunnyWebhookController::class);
+    Route::post('webhooks/revenuecat', RevenueCatWebhookController::class);
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('me', [MeController::class, 'show']);
         Route::patch('me', [MeController::class, 'update']);
+        // Each refresh calls RevenueCat with our secret key, so a Viewer gets a few a minute.
+        Route::post('me/plus/refresh', RefreshPlusController::class)->middleware('throttle:10,1');
 
         Route::get('discover', [DiscoverController::class, 'index']);
         Route::get('series/{series:slug}', [SeriesController::class, 'show']);

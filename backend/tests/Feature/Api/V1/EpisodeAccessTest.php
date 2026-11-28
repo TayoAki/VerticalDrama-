@@ -61,6 +61,31 @@ it('grants Locked episodes to a Viewer with Plus', function () {
     expect(accessOnSeriesPage('miss-malfoid'))->toBe([7 => 'granted', 8 => 'granted']);
 });
 
+it('unlocks the Locked episodes of every Series with Plus', function () {
+    $missMalfoid = Series::factory()->live()->create(['slug' => 'miss-malfoid', 'free_episode_count' => 7]);
+    $familyBusiness = Series::factory()->live()->create(['slug' => 'family-business', 'free_episode_count' => 3]);
+    foreach ([[$missMalfoid, 8], [$missMalfoid, 20], [$familyBusiness, 4], [$familyBusiness, 12]] as [$series, $number]) {
+        Episode::factory()->for($series)->watchable()->create(['number' => $number]);
+    }
+    actingAsViewer(Viewer::factory()->plusUntil(now()->addWeek())->create());
+
+    expect(accessOnSeriesPage('miss-malfoid'))->toBe([8 => 'granted', 20 => 'granted'])
+        ->and(accessOnSeriesPage('family-business'))->toBe([4 => 'granted', 12 => 'granted']);
+});
+
+it('locks the Locked episodes again once a Viewer’s Plus has expired', function () {
+    $series = Series::factory()->live()->create(['slug' => 'miss-malfoid', 'free_episode_count' => 7]);
+    foreach ([7, 8] as $number) {
+        Episode::factory()->for($series)->watchable()->create(['number' => $number]);
+    }
+    actingAsViewer(Viewer::factory()->plusUntil(now()->addWeek(), willRenew: false)->create());
+    expect(accessOnSeriesPage('miss-malfoid'))->toBe([7 => 'granted', 8 => 'granted']);
+
+    $this->travelTo('2026-12-08 12:00:01');
+
+    expect(accessOnSeriesPage('miss-malfoid'))->toBe([7 => 'granted', 8 => 'locked']);
+});
+
 it('keeps an Episode off the Series page until its Drop, even with Plus', function () {
     $series = Series::factory()->live()->create(['slug' => 'miss-malfoid']);
     Episode::factory()->for($series)->watchable()->create(['number' => 1, 'drops_at' => '2026-11-30 17:00:00']);

@@ -1,0 +1,42 @@
+{
+  "event": {
+    "event_timestamp_ms": 1796126401000,
+    "product_id": "headcanon_plus_weekly",
+    "period_type": "NORMAL",
+    "purchased_at_ms": 1796126400000,
+    "expiration_at_ms": 1796731200000,
+    "environment": "PRODUCTION",
+    "entitlement_id": null,
+    "entitlement_ids": [
+      "plus"
+    ],
+    "presented_offering_id": "default",
+    "transaction_id": "2000000812345678",
+    "original_transaction_id": "2000000812345678",
+    "is_family_share": false,
+    "country_code": "US",
+    "app_user_id": "9f3c2b1a-0000-4000-8000-0000000000a1",
+    "aliases": [
+      "9f3c2b1a-0000-4000-8000-0000000000a1"
+    ],
+    "original_app_user_id": "9f3c2b1a-0000-4000-8000-0000000000a1",
+    "currency": "USD",
+    "price": 8.99,
+    "price_in_purchased_currency": 8.99,
+    "subscriber_attributes": {
+      "paywall_series": {
+        "updated_at_ms": 1796126390000,
+        "value": "1"
+      }
+    },
+    "store": "APP_STORE",
+    "takehome_percentage": 0.85,
+    "tax_percentage": 0.0,
+    "commission_percentage": 0.15,
+    "offer_code": null,
+    "type": "INITIAL_PURCHASE",
+    "id": "5d0e7a52-3f1c-4b8e-9a6d-2c4f1e8b7a90",
+    "app_id": "app1a2b3c4d5"
+  },
+  "api_version": "1.0"
+}

@@ -25,7 +25,9 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string|null $apple_sub
  * @property CutKind $preferred_cut
  * @property CarbonImmutable|null $plus_expires_at
+ * @property string|null $plus_product_id
  * @property bool $plus_will_renew
+ * @property CarbonImmutable|null $plus_synced_at
  */
 #[Fillable(['install_id', 'preferred_cut'])]
 class Viewer extends Model implements AuthenticatableContract
@@ -45,6 +47,7 @@ class Viewer extends Model implements AuthenticatableContract
             'preferred_cut' => CutKind::class,
             'plus_expires_at' => 'immutable_datetime',
             'plus_will_renew' => 'boolean',
+            'plus_synced_at' => 'immutable_datetime',
         ];
     }
 

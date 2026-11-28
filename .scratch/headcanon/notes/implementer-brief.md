@@ -11,9 +11,7 @@ You are the implementer for one ticket of the Headcanon v1 spec, working in your
 3. Build test-first. Call the Skill tool with `tdd`, or read `.claude/skills/tdd/SKILL.md`. The seams are already agreed with the user (spec → Testing seams), so don't ask again. Work one vertical slice at a time, red → green. Tests go only at the agreed seams, and only system boundaries are faked.
 4. Every check in CLAUDE.md must pass. Report the real counts.
 5. Update your ticket file: tick the criteria you met, set `**Status:** done`, and append a `## Comments` section with deviations and notes for later tickets.
-6. Commit on your branch, ending every commit message with these two lines exactly:
-   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-   Claude-Session: https://claude.ai/code/session_01A2CEMTRT9QBhKc8orMxBNn
+6. Commit on your branch, ending every commit message with the attribution trailer lines the coordinating session gives you in your prompt.
    Never put a model name in code or committed files. Do NOT push, and don't create other branches.
 7. Before reporting, merge `claude/optimistic-curie-b7j1n9` into your branch (other tickets may have landed), resolve any conflicts so both sides' behaviour survives, re-run every check, and commit.
 

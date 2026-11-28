@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Integrations\Apple\AppleId;
+use App\Integrations\Apple\FakeAppleId;
 use App\Integrations\Bunny\BunnyStream;
 use App\Integrations\Bunny\FakeBunnyStream;
 use App\Integrations\RevenueCat\FakeRevenueCat;
@@ -28,6 +30,18 @@ function actingAsViewer(?Viewer $viewer = null): Viewer
 }
 
 /**
+ * Sends the next API requests with this bearer token (or none), as the app
+ * would. The guard otherwise remembers the Viewer the previous request
+ * authenticated for the rest of the test, whatever token comes next.
+ */
+function withViewerToken(?string $token): TestCase
+{
+    app('auth')->forgetGuards();
+
+    return $token === null ? test()->withoutToken() : test()->withToken($token);
+}
+
+/**
  * The fake Bunny Stream library every test runs against (bound in TestCase).
  */
 function bunny(): FakeBunnyStream
@@ -41,4 +55,12 @@ function bunny(): FakeBunnyStream
 function revenueCat(): FakeRevenueCat
 {
     return app(RevenueCat::class);
+}
+
+/**
+ * The fake Sign in with Apple every test runs against (bound in TestCase).
+ */
+function appleId(): FakeAppleId
+{
+    return app(AppleId::class);
 }

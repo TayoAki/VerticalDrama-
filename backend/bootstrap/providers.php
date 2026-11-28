@@ -1,5 +1,6 @@
 <?php
 
+use App\Providers\AppleServiceProvider;
 use App\Providers\AppServiceProvider;
 use App\Providers\BunnyServiceProvider;
 use App\Providers\Filament\AdminPanelProvider;
@@ -7,6 +8,7 @@ use App\Providers\RevenueCatServiceProvider;
 
 return [
     AppServiceProvider::class,
+    AppleServiceProvider::class,
     BunnyServiceProvider::class,
     RevenueCatServiceProvider::class,
     AdminPanelProvider::class,

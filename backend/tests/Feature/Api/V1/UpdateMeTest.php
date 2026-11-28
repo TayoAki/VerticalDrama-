@@ -27,6 +27,14 @@ it('only accepts the Anime or Real Cut', function (mixed $cut) {
     'missing' => null,
 ]);
 
+it('changes only the settings it names', function () {
+    actingAsViewer()->update(['preferred_cut' => 'real']);
+
+    $this->patchJson('/api/v1/me', [])
+        ->assertOk()
+        ->assertJsonPath('viewer.preferred_cut', 'real');
+});
+
 it('requires a Viewer token to change the preferred Cut', function () {
     $this->patchJson('/api/v1/me', ['preferred_cut' => 'real'])->assertUnauthorized();
 });

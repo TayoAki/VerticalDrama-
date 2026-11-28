@@ -167,6 +167,9 @@ How the backend reads the webhook (`RecordPlusEvent`):
    - **No introductory or promotional offers** (ADR 0004). Submit the subscription with the first app version.
 6. **In-App Purchase key** for RevenueCat: Users and Access → Integrations → In-App Purchase → generate a key and download the .p8 (it can only be downloaded once). Upload it, with the Issuer ID, in RevenueCat → the App Store app → In-app purchase key configuration.
 7. **`APP_STORE_URL`**: `https://apps.apple.com/app/id{Apple ID}`, where the Apple ID is the number under your app → App Information.
+8. **URLs for App Store Connect**: the Support URL is `{APP_URL}/support` and the Privacy Policy URL is `{APP_URL}/privacy` (the app's Help row and paywall open the same pages). **The text of `/terms` and `/privacy` is a marked placeholder** (`backend/resources/views/legal/`): have it reviewed, fill in every [bracketed] part and remove the placeholder notice (`:placeholder="true"`) before submitting.
+
+Sign in with Apple needs no key or variable of its own: the backend checks identity tokens against Apple's public keys (`https://appleid.apple.com/auth/keys`, cached for a day) with `IOS_BUNDLE_ID` as the audience. It doesn't yet revoke a deleted account's Apple tokens through Apple's REST API, which Apple's account-deletion guidance asks for; that needs a Sign in with Apple key (.p8) and is a follow-up (ticket 10's Comments).
 
 App Review will look for: a paywall that states the price and that it renews weekly, Terms and Privacy links, Restore purchases, and in-app account deletion for signed-in Viewers (ADR 0005).
 
@@ -286,6 +289,7 @@ Every variable in `backend/.env.example` and `mobile/.env.example`, and where it
 | `FILESYSTEM_DISK` | `local` | not set, unless an Object Storage bucket is attached, which injects it |
 | `CUT_UPLOADS_DISK`, `LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK` | `local` and empty with one replica; the Object Storage disk once one is attached | not set, unless you scale out ([replicas](#app-cluster-workers-and-the-scheduler)) |
 | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | the first Staff member | wizard stage 1 |
+| `SUPPORT_EMAIL` | the address Viewers and rights holders write to, shown on `/support`, `/terms` and `/privacy` | wizard stage 1 |
 | `BUNNY_STREAM_LIBRARY_ID`, `BUNNY_STREAM_API_KEY`, `BUNNY_STREAM_READONLY_API_KEY`, `BUNNY_STREAM_CDN_HOST`, `BUNNY_STREAM_TOKEN_KEY` | [Bunny Stream](#bunny-stream) | wizard stage 2 |
 | `REVENUECAT_WEBHOOK_AUTH`, `REVENUECAT_SECRET_API_KEY`, `REVENUECAT_ENTITLEMENT_ID` | [RevenueCat](#revenuecat). The secret key is an API **V1** key (`sk_…`); the entitlement is `plus`. | wizard stage 3 |
 | `IOS_BUNDLE_ID`, `ANDROID_PACKAGE` | the store ids, `com.headcanon.app` by default | wizard stage 3 |
@@ -348,5 +352,7 @@ Push, account and reports (09, 10):
 
 - [ ] Set a Reminder on a Coming soon Series, switch it to Live in the admin, and the push arrives.
 - [ ] Sign in with Apple links the Viewer, and Plus follows to a second device.
+- [ ] Plus bought on a phone before signing in stays after signing in there with an Apple ID already used on another phone (the app syncs the purchase to the signed-in Viewer, and RevenueCat sends a `TRANSFER`).
 - [ ] Delete account works and warns that the store subscription must be cancelled separately.
-- [ ] A report from the app shows up in the admin's queue.
+- [ ] A report from the app shows up in the admin's queue, and Take Episode down makes it 404 in the app and on the web.
+- [ ] `{APP_URL}/terms`, `/privacy` and `/support` load on a phone, and `/support` shows `SUPPORT_EMAIL`.

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use App\Integrations\Apple\AppleId;
+use App\Integrations\Apple\FakeAppleId;
 use App\Integrations\Bunny\BunnyStream;
 use App\Integrations\Bunny\FakeBunnyStream;
 use App\Integrations\RevenueCat\FakeRevenueCat;
@@ -21,5 +23,6 @@ abstract class TestCase extends BaseTestCase
         Http::preventStrayRequests();
         $this->app->instance(BunnyStream::class, new FakeBunnyStream);
         $this->app->instance(RevenueCat::class, new FakeRevenueCat);
+        $this->app->instance(AppleId::class, new FakeAppleId);
     }
 }

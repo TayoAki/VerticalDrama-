@@ -13,8 +13,11 @@ use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\MyListController;
 use App\Http\Controllers\Api\V1\PlaybackController;
 use App\Http\Controllers\Api\V1\RefreshPlusController;
+use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\RevenueCatWebhookController;
 use App\Http\Controllers\Api\V1\SeriesController;
+use App\Http\Controllers\Api\V1\SignInWithAppleController;
+use App\Http\Controllers\Api\V1\SignOutController;
 use App\Http\Controllers\Api\V1\ViewerController;
 use App\Http\Controllers\Api\V1\WatchProgressController;
 use Illuminate\Support\Facades\Route;
@@ -27,8 +30,11 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('me', [MeController::class, 'show']);
         Route::patch('me', [MeController::class, 'update']);
+        Route::delete('me', [MeController::class, 'destroy']);
         // Each refresh calls RevenueCat with our secret key, so a Viewer gets a few a minute.
         Route::post('me/plus/refresh', RefreshPlusController::class)->middleware('throttle:10,1');
+        Route::post('auth/apple', SignInWithAppleController::class)->middleware('throttle:10,1');
+        Route::post('auth/sign-out', SignOutController::class);
 
         Route::get('discover', [DiscoverController::class, 'index']);
         Route::get('series/{series:slug}', [SeriesController::class, 'show']);
@@ -47,5 +53,7 @@ Route::prefix('v1')->group(function () {
         Route::get('my-list', [MyListController::class, 'index']);
         Route::get('continue-watching', [ContinueWatchingController::class, 'index']);
         Route::delete('continue-watching/{series}', [ContinueWatchingController::class, 'destroy']);
+
+        Route::post('episodes/{episode}/reports', [ReportController::class, 'store'])->middleware('throttle:10,1');
     });
 });

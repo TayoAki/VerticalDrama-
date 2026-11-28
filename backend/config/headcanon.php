@@ -22,6 +22,13 @@ return [
     'cut_uploads_disk' => env('CUT_UPLOADS_DISK', 'local'),
 
     /*
+    | Where Viewers, rights holders and App Review reach a person: shown on
+    | /support (the app's Help row and App Store Connect's Support URL), and
+    | on /terms and /privacy.
+    */
+    'support_email' => env('SUPPORT_EMAIL') ?: null,
+
+    /*
     | How Headcanon links (/s/{slug}/e/{number}) reach the app: the files iOS
     | and Android check before opening them in the app, and the store pages the
     | web landing page sends people to when the app isn't installed. The store

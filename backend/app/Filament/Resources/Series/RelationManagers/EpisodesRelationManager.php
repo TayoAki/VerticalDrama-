@@ -8,6 +8,7 @@ use App\Domain\Catalogue\CutKind;
 use App\Domain\Catalogue\LinkCut;
 use App\Domain\Catalogue\UnknownBunnyVideo;
 use App\Domain\Catalogue\UploadCut;
+use App\Domain\Trust\PutEpisodeBackUp;
 use App\Models\Cut;
 use App\Models\Episode;
 use App\Models\Series;
@@ -24,6 +25,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\Arr;
@@ -98,6 +100,13 @@ final class EpisodesRelationManager extends RelationManager
                         'Processing' => 'warning',
                         default => 'gray',
                     }), CutKind::cases()),
+                // Set from the reports queue; no Viewer can see the Episode meanwhile.
+                TextColumn::make('taken_down')
+                    ->label('')
+                    ->badge()
+                    ->color('danger')
+                    ->state(fn (Episode $record) => $record->taken_down_at === null ? null : 'Taken down')
+                    ->tooltip(fn (Episode $record) => $record->taken_down_at?->toDayDateTimeString()),
             ])
             ->headerActions([
                 CreateAction::make()
@@ -112,6 +121,18 @@ final class EpisodesRelationManager extends RelationManager
                         ])->all(),
                     ])
                     ->using(fn (Episode $record, array $data, Action $action) => $this->saveEpisode($record, $data, $action)),
+                Action::make('putBackUp')
+                    ->label('Put back up')
+                    ->icon(Heroicon::OutlinedArrowUturnUp)
+                    ->color('warning')
+                    ->visible(fn (Episode $record) => $record->taken_down_at !== null)
+                    ->requiresConfirmation()
+                    ->modalDescription('Viewers can see and play it again.')
+                    ->action(function (Episode $record) {
+                        app(PutEpisodeBackUp::class)($record);
+
+                        Notification::make()->success()->title('Episode is back up')->send();
+                    }),
                 DeleteAction::make(),
             ]);
     }

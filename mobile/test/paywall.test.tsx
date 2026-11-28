@@ -219,6 +219,21 @@ describe('the paywall', () => {
     expect(api.refreshPlus).not.toHaveBeenCalled();
   });
 
+  it('shows the message for whatever the Viewer tried last', async () => {
+    const { purchases, user } = await reachThePaywallPoint();
+    purchases.restore.mockResolvedValueOnce({ status: 'restored', hasPlus: false });
+    purchases.purchase.mockResolvedValueOnce({ status: 'cancelled' });
+    await user.press(screen.getByRole('button', { name: 'Restore' }));
+    await screen.findByText('No Headcanon Plus subscription was found for this App Store account.');
+
+    await user.press(screen.getByRole('button', { name: 'Unlock for $8.99 / week' }));
+
+    expect(await screen.findByText('Purchase cancelled. You haven’t been charged.')).toBeOnTheScreen();
+    expect(
+      screen.queryByText('No Headcanon Plus subscription was found for this App Store account.'),
+    ).not.toBeOnTheScreen();
+  });
+
   it('says Plus isn’t available when the store has nothing to sell', async () => {
     const { api, revenueCat } = missMalfoid([7, 8]);
     const purchases = createFakePurchases({ revenueCat });

@@ -143,8 +143,17 @@ RevenueCat is the source of truth for Plus (ADR 0003). The app user ID is the Vi
 
 - **Apps**: Apps → **+ New**. The App Store app needs the **In-App Purchase key** (.p8) and its Issuer ID ([Apple](#apple) step 6). Without it, RevenueCat can't record StoreKit 2 purchases. The Play Store app needs **service account credentials** ([Google Play](#google-play)). RevenueCat also recommends store server notifications: the App Store app's settings show a URL to paste into App Store Connect → your app → App Information → App Store Server Notifications, and Google's real-time developer notifications are covered in RevenueCat's Play guide.
 - **Products** are added on each store's tab under Product catalog → Products, by store product identifier. They can be added before the store products exist, and show a warning until they do.
-- **Secret API key** (`REVENUECAT_SECRET_API_KEY`): API keys → **+ New secret API key**. The backend uses it to refresh a Viewer's Plus right after a purchase or restore. If RevenueCat asks for an API version, use the one the refresh adapter (ticket 05) calls. API v1's `GET /v1/subscribers/{app_user_id}` needs a v1 key. API v2's customer endpoints need a v2 key with read access to customer information, plus the project id, which the backend has no variable for yet. *Ticket 05: record the choice here.*
+- **Secret API key** (`REVENUECAT_SECRET_API_KEY`): API keys → **+ New secret API key**, named Headcanon backend, with API version **V1**. It starts `sk_`. The backend calls REST API v1's Get or Create Customer, `GET https://api.revenuecat.com/v1/subscribers/{viewer uuid}`, to refresh a Viewer's Plus right after a purchase or restore (`POST /me/plus/refresh`) and after a `TRANSFER` webhook. That one call returns the `plus` entitlement by its identifier, with its expiry, any billing grace period and the subscription's renewal status. API v2 would need the project id, the entitlement's internal id and a second call for renewal, and a v2 key doesn't work with v1 (nor a v1 key with v2). If you rotate the key, update the variable at the same time, or refreshes answer 503 until you do.
+- **Restore behavior**: Project settings → keep **Transfer to new App User ID** (the default for new projects; we haven't checked the menu's exact place). A Viewer on a new phone is a new anonymous Viewer, so Restore must move the purchase to that Viewer's id. RevenueCat then sends a `TRANSFER` webhook, and the backend refreshes both Viewers from the REST API.
 - **Webhook**: Integrations → Webhooks → **Add new configuration**. Set the URL above. Set the Authorization header to `REVENUECAT_WEBHOOK_AUTH` exactly (the wizard generates it): the backend compares the whole header value. Send events for **both production and sandbox** purchases, since App Review and TestFlight testers buy in the sandbox. Send them for all apps. Then use **Send test event** and check for a 200.
+
+How the backend reads the webhook (`RecordPlusEvent`):
+
+- An event is handled once, by its `id`: retries reuse it. Every event except `TEST` is logged to `plus_events`, with its type, product, USD `price` (negative for a refund), `environment` and the `paywall_series` attribute as `paywall_series_id`. The Partner revenue report (ticket 11) should leave `SANDBOX` rows out.
+- Events for a product attached to `plus` set the Viewer's `plus_expires_at` from `expiration_at_ms`. `INITIAL_PURCHASE`, `RENEWAL`, `UNCANCELLATION`, `PRODUCT_CHANGE` and `SUBSCRIPTION_EXTENDED` mean it renews. `CANCELLATION` (a refund too, whose expiry RevenueCat moves to the refund) and `EXPIRATION` mean it doesn't. `BILLING_ISSUE` keeps Plus until `grace_period_expiration_at_ms`, if the store gives a grace period, and marks it as not renewing. Other types are only logged.
+- The Viewer is every Viewer among `app_user_id`, `aliases` and `original_app_user_id`, so a purchase made while RevenueCat knew the customer by an anonymous id (`$RCAnonymousID:…`) still finds its Viewer.
+- An event generated before the state a Viewer already mirrors (a later event, or a REST refresh) is logged and ignored, so a late retry can't undo a newer change.
+- A `TRANSFER` that can't be refreshed because the REST API is down answers 503, so RevenueCat retries it.
 
 ## Apple
 
@@ -165,7 +174,7 @@ App Review will look for: a paywall that states the price and that it renews wee
 
 1. **Create the app** in Play Console: name Headcanon, App, **Free** (Plus is an in-app subscription), then accept the declarations.
 2. **The first upload is manual.** Play takes the package name from the first app bundle you upload, so the build must use `ANDROID_PACKAGE`. EAS Submit can't make the very first upload: upload the first production `.aab` by hand to **Internal testing** ([First builds](#first-builds)).
-3. **Subscription**: Play only offers subscriptions once a build that uses Play Billing has been uploaded (`react-native-purchases`, added in ticket 05, adds the billing permission). Then go to Monetize with Play → Products → Subscriptions → **Create subscription**:
+3. **Subscription**: Play only offers subscriptions once a build that uses Play Billing has been uploaded. The app's `react-native-purchases` adds the billing permission (`com.android.vending.BILLING`) to every Android build, so upload a build first ([First builds](#first-builds)), then create the product. Then go to Monetize with Play → Products → Subscriptions → **Create subscription**:
    - Product ID `headcanon_plus_weekly`, name Headcanon Plus.
    - Base plan ID `weekly`: auto-renewing, billing period **1 week**, **$8.99** in the US. **Activate** it. No offers (ADR 0004).
 
@@ -278,7 +287,7 @@ Every variable in `backend/.env.example` and `mobile/.env.example`, and where it
 | `CUT_UPLOADS_DISK`, `LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK` | `local` and empty with one replica; the Object Storage disk once one is attached | not set, unless you scale out ([replicas](#app-cluster-workers-and-the-scheduler)) |
 | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | the first Staff member | wizard stage 1 |
 | `BUNNY_STREAM_LIBRARY_ID`, `BUNNY_STREAM_API_KEY`, `BUNNY_STREAM_READONLY_API_KEY`, `BUNNY_STREAM_CDN_HOST`, `BUNNY_STREAM_TOKEN_KEY` | [Bunny Stream](#bunny-stream) | wizard stage 2 |
-| `REVENUECAT_WEBHOOK_AUTH`, `REVENUECAT_SECRET_API_KEY`, `REVENUECAT_ENTITLEMENT_ID` | [RevenueCat](#revenuecat). The entitlement is `plus`. | wizard stage 3 |
+| `REVENUECAT_WEBHOOK_AUTH`, `REVENUECAT_SECRET_API_KEY`, `REVENUECAT_ENTITLEMENT_ID` | [RevenueCat](#revenuecat). The secret key is an API **V1** key (`sk_…`); the entitlement is `plus`. | wizard stage 3 |
 | `IOS_BUNDLE_ID`, `ANDROID_PACKAGE` | the store ids, `com.headcanon.app` by default | wizard stage 3 |
 | `APPLE_TEAM_ID`, `APP_STORE_URL` | [Apple](#apple) | wizard stage 4 |
 | `ANDROID_SHA256_CERT_FINGERPRINTS`, `PLAY_STORE_URL` | [Google Play](#google-play) | wizard stage 5 |
@@ -320,7 +329,8 @@ Plus (05):
 - [ ] RevenueCat → Webhooks → Send test event gets a 200.
 - [ ] On a TestFlight build, with a sandbox account: swipe into episode 8, see one weekly price with "Cancel anytime · No coins", buy, and episode 8 plays right away.
 - [ ] RevenueCat → the customer (the Viewer's UUID) shows `plus` active and the `paywall_series` attribute.
-- [ ] Restore purchases on a second device brings Plus back.
+- [ ] Restore purchases on a second device brings Plus back, and Settings → Subscription shows the renewal date.
+- [ ] Closing the paywall goes back to episode 7, paused at its Cliffhanger, with no other offer.
 - [ ] The same on Android, from the internal track, with a licence-testing account.
 
 Links and Meta (08):

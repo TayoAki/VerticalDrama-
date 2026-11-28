@@ -141,6 +141,8 @@ function Offer({
   const refreshPlus = useRefreshPlus();
   const restore = useRestorePurchases();
   const [step, setStep] = useState<Step>('idle');
+  // Whichever the Viewer tried last has its message shown.
+  const [lastTried, setLastTried] = useState<'purchase' | 'restore'>('purchase');
   const busy = step === 'purchasing' || step === 'unlocking' || restore.state === 'restoring';
   const plus = typeof plan === 'object' ? plan : null;
 
@@ -161,6 +163,7 @@ function Offer({
   };
 
   const buy = async (offer: PlusPackage) => {
+    setLastTried('purchase');
     setStep('purchasing');
     try {
       // Before the purchase, which syncs it, so RevenueCat's events name this Series.
@@ -177,7 +180,11 @@ function Offer({
   };
 
   const message =
-    restore.state !== 'idle' && restore.state !== 'restoring' ? RESTORE_MESSAGES[restore.state] : MESSAGES[step];
+    lastTried === 'restore'
+      ? restore.state === 'idle' || restore.state === 'restoring'
+        ? undefined
+        : RESTORE_MESSAGES[restore.state]
+      : MESSAGES[step];
 
   return (
     <ScrollView contentContainerStyle={styles.offer}>
@@ -234,7 +241,15 @@ function Offer({
       <Text style={styles.terms}>Cancel anytime · No coins</Text>
 
       <View style={styles.footer}>
-        <Pressable role="button" disabled={busy} onPress={restore.restore} hitSlop={8}>
+        <Pressable
+          role="button"
+          disabled={busy}
+          onPress={() => {
+            setLastTried('restore');
+            restore.restore();
+          }}
+          hitSlop={8}
+        >
           <Text style={styles.footerLink}>Restore</Text>
         </Pressable>
         <Text style={styles.footerDot}>·</Text>

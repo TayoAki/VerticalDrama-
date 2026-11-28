@@ -5,12 +5,18 @@ declare(strict_types=1);
 namespace App\Domain\Links;
 
 use App\Models\Episode;
+use App\Models\Series;
 
 /**
  * How Headcanon links reach the app. Every Episode has one link,
  * `{APP_URL}/s/{slug}/e/{number}`: shared from the app, used in ads, and
  * opened by the app when it's installed (universal links on iOS, app links on
  * Android). Without the app, the same URL is the web landing page.
+ *
+ * The app link host (`APP_LINK_CTA_HOST`, optional) serves the same paths on
+ * a second domain, so the landing page's iPhone button can be a universal
+ * link: Safari opens one in the app only when it points at another domain.
+ * Reaching that host in a browser means the app isn't installed.
  *
  * Reads `config('headcanon.app_links')`.
  */
@@ -28,9 +34,11 @@ final class AppLinks
     /**
      * Where the landing page's "Continue watching" button goes.
      *
-     * - iPhone: the App Store. Safari never opens a link to the page's own
-     *   domain in the app, so a link back to the Episode would only reload the
-     *   page; the Smart App Banner (`appStoreId`) offers "Open" instead.
+     * - iPhone: the Episode on the app link host, which opens the app when
+     *   it's installed and sends Safari on to the App Store when it isn't.
+     *   Without that host, the App Store: Safari never opens a link to the
+     *   page's own domain in the app, so a link back to the Episode would only
+     *   reload the page. The Smart App Banner (`appStoreId`) offers "Open".
      * - Android: an intent that opens the Episode in the app when it's
      *   installed, and the Play Store page when it isn't.
      * - Desktop: the Episode's link (the page shows it as a QR code).
@@ -39,10 +47,38 @@ final class AppLinks
      */
     public function continueUrl(Episode $episode, Device $device): string
     {
+        $ctaHost = $this->config('cta_host');
+
         return match ($device) {
-            Device::Ios => $this->config('app_store_url') ?? $this->episodeLink($episode),
+            Device::Ios => $ctaHost !== null
+                ? "https://{$ctaHost}".$this->episodePath($episode)
+                : $this->config('app_store_url') ?? $this->episodeLink($episode),
             Device::Android => $this->androidIntent($episode),
             Device::Desktop => $this->episodeLink($episode),
+        };
+    }
+
+    /** Whether a request came in on the app link host. */
+    public function isCtaHost(string $host): bool
+    {
+        $ctaHost = $this->config('cta_host');
+
+        return $ctaHost !== null && strcasecmp($ctaHost, $host) === 0;
+    }
+
+    /**
+     * Where an Episode link opened on the app link host sends the visitor,
+     * who doesn't have the app: the store for their device, or the Episode's
+     * landing page on a desktop or while the store URL isn't set.
+     */
+    public function notInstalledUrl(Series $series, int $number, Device $device): string
+    {
+        $landingPage = rtrim((string) config('app.url'), '/').self::path($series->slug, $number);
+
+        return match ($device) {
+            Device::Ios => $this->config('app_store_url') ?? $landingPage,
+            Device::Android => $this->config('play_store_url') ?? $landingPage,
+            Device::Desktop => $landingPage,
         };
     }
 
@@ -74,7 +110,12 @@ final class AppLinks
 
     private function episodePath(Episode $episode): string
     {
-        return "/s/{$episode->series->slug}/e/{$episode->number}";
+        return self::path($episode->series->slug, $episode->number);
+    }
+
+    private static function path(string $slug, int $number): string
+    {
+        return "/s/{$slug}/e/{$number}";
     }
 
     /**

@@ -150,6 +150,41 @@ it('sends an iPhone to the App Store, and lets Safari open the Episode in the ap
         ->assertDontSee('<svg', false);
 });
 
+it('sends an iPhone to the Episode on the app link host, which opens the app when it’s installed', function () {
+    // Safari opens a universal link in the app only when it points at another domain.
+    config(['headcanon.app_links.cta_host' => 'open.example.com']);
+    landingEpisode(missMalfoidOnTheWeb(), 1);
+
+    $this->get('/s/miss-malfoid/e/1', ['User-Agent' => IPHONE])
+        ->assertOk()
+        ->assertSee('<a class="card__cta" href="https://open.example.com/s/miss-malfoid/e/1" data-cta>Watch in the app</a>', false)
+        ->assertDontSee('href="https://apps.apple.com', false);
+    // Android keeps its intent, and the Smart App Banner stays.
+    $this->get('/s/miss-malfoid/e/1', ['User-Agent' => ANDROID_PHONE])->assertSee('href="intent://s/miss-malfoid/e/1#Intent;', false);
+    $this->get('/s/miss-malfoid/e/1', ['User-Agent' => IPHONE])->assertSee('<meta name="apple-itunes-app"', false);
+});
+
+it('sends a visitor who reaches the app link host to the store, because only a phone without the app gets there', function (string $userAgent, string $store) {
+    config(['headcanon.app_links.cta_host' => 'open.example.com']);
+    landingEpisode(missMalfoidOnTheWeb(), 1);
+
+    $this->get('https://open.example.com/s/miss-malfoid/e/1', ['User-Agent' => $userAgent])
+        ->assertRedirect($store)
+        ->assertCookieMissing(config('session.cookie'));
+})->with([
+    'an iPhone' => [IPHONE, 'https://apps.apple.com/app/id6740000001'],
+    'an Android phone' => [ANDROID_PHONE, 'https://play.google.com/store/apps/details?id=com.example.headcanon'],
+    'a desktop, to the landing page' => [DESKTOP, 'http://localhost/s/miss-malfoid/e/1'],
+]);
+
+it('sends a visitor on the app link host to the landing page while the store page isn’t set', function () {
+    config(['headcanon.app_links.cta_host' => 'open.example.com', 'headcanon.app_links.app_store_url' => null]);
+    landingEpisode(missMalfoidOnTheWeb(), 1);
+
+    $this->get('https://open.example.com/s/miss-malfoid/e/1', ['User-Agent' => IPHONE])
+        ->assertRedirect('http://localhost/s/miss-malfoid/e/1');
+});
+
 it('opens the Episode in the Android app, or the Play Store without it', function () {
     landingEpisode(missMalfoidOnTheWeb(), 3);
 

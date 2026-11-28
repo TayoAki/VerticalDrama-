@@ -9,6 +9,7 @@ use App\Domain\Access\EpisodeAccess;
 use App\Domain\Access\EpisodeUnavailable;
 use App\Domain\Catalogue\CutKind;
 use App\Domain\Links\AppLinks;
+use App\Domain\Links\AppNotInstalled;
 use App\Domain\Links\Device;
 use App\Integrations\Bunny\BunnyStream;
 use App\Models\Series;
@@ -19,7 +20,8 @@ use Illuminate\Container\Attributes\Config;
  * `EpisodeAccess` decides, so only a Free episode gets a signed playlist. A
  * Locked episode gets nothing from Bunny, not even a thumbnail, because a
  * thumbnail's token covers the video's whole directory, playlist included.
- * The visitor's device decides how the page hands them to the app.
+ * The visitor's device decides how the page hands them to the app. On the
+ * app link host there is no page: the visitor goes to the store.
  */
 final readonly class OpenLandingPage
 {
@@ -33,11 +35,19 @@ final readonly class OpenLandingPage
     ) {}
 
     /**
+     * @param  string  $host  the host the link was opened on
+     *
+     * @throws AppNotInstalled on the app link host, with the store to go to
      * @throws EpisodeUnavailable for an unknown Episode, one before its Drop,
      *                            or one nobody can watch now
      */
-    public function __invoke(Series $series, int $number, ?string $userAgent): LandingPage
+    public function __invoke(Series $series, int $number, ?string $userAgent, string $host): LandingPage
     {
+        $device = Device::fromUserAgent($userAgent);
+        if ($this->links->isCtaHost($host)) {
+            throw new AppNotInstalled($this->links->notInstalledUrl($series, $number, $device));
+        }
+
         $episode = $series->droppedEpisodes()->where('number', $number)->with('cuts')->first()
             ?? throw new EpisodeUnavailable;
         $access = EpisodeAccess::for(null, $episode);
@@ -50,7 +60,6 @@ final readonly class OpenLandingPage
                 SignedUrlExpiry::fromNow(),
             ),
         };
-        $device = Device::fromUserAgent($userAgent);
 
         return new LandingPage(
             episode: $episode,

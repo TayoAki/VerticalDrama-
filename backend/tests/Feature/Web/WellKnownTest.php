@@ -31,6 +31,19 @@ it('lets the iOS app open every Episode link', function () {
     expect($response->getContent())->toContain('"/s/*"');
 });
 
+it('serves the same apple-app-site-association on the app link host', function () {
+    config([
+        'headcanon.app_links.apple_team_id' => 'ABCDE12345',
+        'headcanon.app_links.ios_bundle_id' => 'com.example.headcanon',
+        'headcanon.app_links.cta_host' => 'open.example.com',
+    ]);
+
+    $this->get('https://open.example.com/.well-known/apple-app-site-association')
+        ->assertOk()
+        ->assertJsonPath('applinks.details.0.appIDs', ['ABCDE12345.com.example.headcanon'])
+        ->assertJsonPath('applinks.details.0.components.0./', '/s/*');
+});
+
 it('has no apple-app-site-association until the Apple Team ID is set', function () {
     config(['headcanon.app_links.apple_team_id' => null]);
 

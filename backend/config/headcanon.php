@@ -44,6 +44,10 @@ return [
         'scheme' => 'headcanon',
         'app_store_url' => env('APP_STORE_URL'),
         'play_store_url' => env('PLAY_STORE_URL'),
+        // Optional: a second host (such as open.example.com) serving this app,
+        // for the iPhone button. Safari opens a universal link in the app only
+        // when it points at another domain than the page's.
+        'cta_host' => env('APP_LINK_CTA_HOST'),
     ],
 
 ];

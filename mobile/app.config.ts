@@ -33,6 +33,15 @@ const linkHost = fromEnv('EXPO_PUBLIC_LINK_HOST', 'localhost');
 const claimsLinks = linkHost !== 'localhost';
 
 /**
+ * The backend's app link host (APP_LINK_CTA_HOST), if it sets one: a second
+ * domain with the same /s/* links and well-known files. The web landing page's
+ * iPhone button links there, because Safari opens a universal link in the app
+ * only when it points at another domain than the page's.
+ */
+const ctaHost = fromEnv('EXPO_PUBLIC_LINK_CTA_HOST', '');
+const linkHosts = claimsLinks ? [linkHost, ...(ctaHost ? [ctaHost] : [])] : [];
+
+/**
  * Meta's SDK, for the deferred app link that opens a fresh install from an ad
  * on the ad's Episode. Only builds with a Facebook App ID configure it. Meta
  * matches the install to the ad by the advertiser id and counts installs from
@@ -75,7 +84,7 @@ const ios: ExpoConfig['ios'] = {
     usesNonExemptEncryption: false,
   },
   // Universal links: Episode links open the app (needs the Associated Domains capability).
-  associatedDomains: claimsLinks ? [`applinks:${linkHost}`] : undefined,
+  associatedDomains: claimsLinks ? linkHosts.map((host) => `applinks:${host}`) : undefined,
   // Sign in with Apple in Settings (the App ID needs the capability; EAS syncs it).
   usesAppleSignIn: true,
 };
@@ -96,7 +105,7 @@ const android: ExpoConfig['android'] = {
         {
           action: 'VIEW',
           autoVerify: true,
-          data: [{ scheme: 'https', host: linkHost, pathPrefix: '/s/' }],
+          data: linkHosts.map((host) => ({ scheme: 'https', host, pathPrefix: '/s/' })),
           category: ['BROWSABLE', 'DEFAULT'],
         },
       ]

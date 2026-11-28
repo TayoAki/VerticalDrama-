@@ -337,6 +337,18 @@ done
 write_env APP_URL "$APP_URL"
 write_mobile_env EXPO_PUBLIC_API_URL "$APP_URL"
 write_mobile_env EXPO_PUBLIC_LINK_HOST "$(host_only "$APP_URL")"
+say "Optional: a second domain for the landing page's iPhone button, such as"
+say "open.$(host_only "$APP_URL"). Safari opens a link in the app only when it"
+say "points at another domain, so without one the button goes to the App Store."
+note "  Add it under Domains on the same environment first (docs/deploy.md → Config)."
+ask APP_LINK_CTA_HOST "App link host (Enter to skip):"
+APP_LINK_CTA_HOST="$(host_only "$APP_LINK_CTA_HOST")"
+if [[ -n "$APP_LINK_CTA_HOST" && "$APP_LINK_CTA_HOST" == "$(host_only "$APP_URL")" ]]; then
+  warn "It must differ from the APP_URL host; skipping it."
+  APP_LINK_CTA_HOST=""
+fi
+write_env APP_LINK_CTA_HOST "$APP_LINK_CTA_HOST"
+write_mobile_env EXPO_PUBLIC_LINK_CTA_HOST "$APP_LINK_CTA_HOST"
 say "The first Staff member, who signs in to /admin (created in stage 8):"
 ask_default ADMIN_NAME "Headcanon Staff" "Staff name"
 ask_required ask ADMIN_EMAIL "Staff email:"

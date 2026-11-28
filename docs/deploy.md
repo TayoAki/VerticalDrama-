@@ -206,7 +206,8 @@ Both are optional until ads run.
 
 - `mobile/app.config.ts` is the app config. It reads `IOS_BUNDLE_ID` and `ANDROID_PACKAGE` from the environment and falls back to `com.headcanon.app`.
 - **Links:** with `EXPO_PUBLIC_LINK_HOST` set (to anything but `localhost`), it claims `https://{host}/s/*`: `applinks:{host}` in iOS's associated domains, and an `autoVerify` intent filter for the `/s/` path prefix on Android. The OS checks those claims against the backend's `/.well-known/apple-app-site-association` (`APPLE_TEAM_ID` + `IOS_BUNDLE_ID`) and `/.well-known/assetlinks.json` (`ANDROID_PACKAGE` + `ANDROID_SHA256_CERT_FINGERPRINTS`), so the backend's values must match the build's. The host must be the backend's final domain: a build only opens links for the host it was built with.
-- **On the landing page,** the button opens the store on iPhones (Safari won't open a link to the page's own domain in the app; its Smart App Banner, which needs the numeric id in `APP_STORE_URL`, offers "Open" instead). On Android it's an `intent://` URL for the app's `headcanon` scheme that falls back to `PLAY_STORE_URL`. Desktops get a QR code of the link.
+- **On the landing page,** the button on iPhones opens the store, unless an app link host is set (below): Safari won't open a link to the page's own domain in the app. Its Smart App Banner, which needs the numeric id in `APP_STORE_URL`, offers "Open" either way. On Android it's an `intent://` URL for the app's `headcanon` scheme that falls back to `PLAY_STORE_URL`. Desktops get a QR code of the link.
+- **App link host (optional):** a second domain, such as `open.example.com`, that opens the app from the iPhone button. Add it as a custom domain of the same Laravel Cloud environment, set **`APP_LINK_CTA_HOST`** on the backend and **`EXPO_PUBLIC_LINK_CTA_HOST`** in the app to that host, and build the app again. The button then links to `https://{host}/s/{slug}/e/{n}`: iOS opens the app on that Episode when it's installed (the host serves the same `apple-app-site-association`, and the build claims `applinks:{host}`). Without the app, Safari loads that URL, and the backend sends it on to `APP_STORE_URL` (Android to `PLAY_STORE_URL`, a desktop to the landing page). The Pixel's Lead fires on the tap either way. The Android build claims the host in its intent filter too, so it must also serve `assetlinks.json`, which it does. Leave both empty to keep the store button.
 - `mobile/app.json` stays as a near-empty file for one reason: EAS CLI can't edit `app.config.ts`, but `eas init` can write `extra.eas.projectId` (and `owner`) into `app.json`, and `app.config.ts` receives that as `config`. Commit `app.json` after `eas init`.
 - Builds take their build numbers from EAS (`"appVersionSource": "remote"`), and production builds increment them (`"autoIncrement": true`). The marketing version is `version` in `app.config.ts`.
 
@@ -315,6 +316,7 @@ Every variable in `backend/.env.example` and `mobile/.env.example`, and where it
 | `CUT_UPLOADS_DISK`, `LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK` | `local` and empty with one replica; the Object Storage disk once one is attached | not set, unless you scale out ([replicas](#app-cluster-workers-and-the-scheduler)) |
 | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | the first Staff member | wizard stage 1 |
 | `SUPPORT_EMAIL` | the address Viewers and rights holders write to, shown on `/support`, `/terms` and `/privacy` | wizard stage 1 |
+| `APP_LINK_CTA_HOST` | optional: a second domain on the same environment, for the landing page's iPhone button ([Config](#config)) | wizard stage 1 |
 | `BUNNY_STREAM_LIBRARY_ID`, `BUNNY_STREAM_API_KEY`, `BUNNY_STREAM_READONLY_API_KEY`, `BUNNY_STREAM_CDN_HOST`, `BUNNY_STREAM_TOKEN_KEY` | [Bunny Stream](#bunny-stream) | wizard stage 2 |
 | `REVENUECAT_WEBHOOK_AUTH`, `REVENUECAT_SECRET_API_KEY`, `REVENUECAT_ENTITLEMENT_ID` | [RevenueCat](#revenuecat). The secret key is an API **V1** key (`sk_…`); the entitlement is `plus`. | wizard stage 3 |
 | `IOS_BUNDLE_ID`, `ANDROID_PACKAGE` | the store ids, `com.headcanon.app` by default | wizard stage 3 |
@@ -329,6 +331,7 @@ Every variable in `backend/.env.example` and `mobile/.env.example`, and where it
 | --- | --- | --- |
 | `EXPO_PUBLIC_API_URL` | the backend's `APP_URL` | wizard stage 1 |
 | `EXPO_PUBLIC_LINK_HOST` | the host part of `APP_URL` | wizard stage 1 |
+| `EXPO_PUBLIC_LINK_CTA_HOST` | optional: the backend's `APP_LINK_CTA_HOST` ([Config](#config)) | wizard stage 1 |
 | `IOS_BUNDLE_ID`, `ANDROID_PACKAGE` | the same store ids as the backend | wizard stage 3 |
 | `EXPO_PUBLIC_REVENUECAT_IOS_KEY`, `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` | each RevenueCat app's public SDK key | wizard stage 3 |
 | `EXPO_PUBLIC_FACEBOOK_APP_ID`, `EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN` | optional, [Meta](#meta) | wizard stage 6 |

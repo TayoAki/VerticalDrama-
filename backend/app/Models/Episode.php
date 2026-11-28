@@ -31,6 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read Collection<int, Cut> $cuts
  * @property-read Collection<int, WatchProgress> $watchProgress
  * @property-read Vote|null $vote
+ * @property-read Collection<int, Like> $likes
  */
 #[Fillable(['number', 'title', 'cliffhanger_at_seconds', 'drops_at', 'taken_down_at'])]
 class Episode extends Model
@@ -100,5 +101,13 @@ class Episode extends Model
     public function progressOf(?Viewer $viewer): ?WatchProgress
     {
         return $viewer === null ? null : $this->watchProgress->firstWhere('viewer_id', $viewer->id);
+    }
+
+    /**
+     * @return HasMany<Like, $this>
+     */
+    public function likes(): HasMany
+    {
+        return $this->hasMany(Like::class);
     }
 }

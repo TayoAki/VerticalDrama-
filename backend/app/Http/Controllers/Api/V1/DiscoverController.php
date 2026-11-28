@@ -14,7 +14,7 @@ use Illuminate\Http\JsonResponse;
 
 final class DiscoverController extends Controller
 {
-    public function index(Discover $discover, #[CurrentUser('sanctum')] Viewer $viewer): JsonResponse
+    public function index(#[CurrentUser('sanctum')] Viewer $viewer, Discover $discover): JsonResponse
     {
         return response()->json([
             'sections' => array_map(fn (DiscoverSection $section) => [

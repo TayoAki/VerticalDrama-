@@ -1,10 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { FeedItem } from '@/api/types';
 import { usePlayer } from '@/boundaries/AppProviders';
 import { LoadFailed } from '@/components/LoadStates';
+import { Toast } from '@/components/Toast';
+import { useLike, useSaved } from '@/engagement/Engagement';
+import { shareEpisode } from '@/engagement/share';
 import { colors } from '@/theme';
 
 import { CutToggle } from './CutToggle';
@@ -118,26 +122,68 @@ function EpisodeInfo({ item }: { item: FeedItem }) {
 }
 
 /**
- * The right rail: like, save, the episode list and share. "N eps" opens the
- * episodes sheet; ticket 07 makes the others work, and until then they show, disabled.
+ * The right rail: like (with its count), save to My List, the episodes sheet
+ * and share. Like and save show at once and roll back if the API refuses
+ * them. Saving shows "Saved to My List · View" (flow 12).
  */
 function ActionRail({ item }: { item: FeedItem }) {
   const router = useRouter();
+  const like = useLike(item);
+  const save = useSaved(item.series);
+  // When the Viewer last saved, which keys the toast so each save shows it afresh.
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const hideToast = useCallback(() => setSavedAt(null), []);
 
   return (
-    <View style={styles.rail}>
-      <RailButton icon="heart" label={`Like, ${item.like_count} likes`} caption={String(item.like_count)} />
-      <RailButton icon="bookmark" label="Save to My List" caption="Save" />
-      <RailButton
-        icon="albums"
-        label={`${item.episode_count} episodes`}
-        caption={`${item.episode_count} eps`}
-        onPress={() =>
-          router.push({ pathname: '/episodes', params: { slug: item.series.slug, current: String(item.episode.id) } })
-        }
-      />
-      <RailButton icon="arrow-redo" label="Share" caption="Share" />
-    </View>
+    <>
+      {/* A save the API refused takes its toast with it. */}
+      {savedAt !== null && save.saved ? (
+        <View style={styles.toast} pointerEvents="box-none">
+          <Toast
+            key={savedAt}
+            message="Saved to My List"
+            action={{
+              label: 'View',
+              onPress: () => {
+                hideToast();
+                router.push('/my-list');
+              },
+            }}
+            onHide={hideToast}
+          />
+        </View>
+      ) : null}
+
+      <View style={styles.rail}>
+        <RailButton
+          icon="heart"
+          label={`Like, ${like.likeCount} ${like.likeCount === 1 ? 'like' : 'likes'}`}
+          caption={String(like.likeCount)}
+          selected={like.liked}
+          // Nobody can see an unavailable Episode, so it can't be liked either.
+          onPress={item.episode.access === 'unavailable' ? undefined : like.toggle}
+        />
+        <RailButton
+          icon="bookmark"
+          label="Save to My List"
+          caption={save.saved ? 'Saved' : 'Save'}
+          selected={save.saved}
+          onPress={() => setSavedAt(save.toggle() ? Date.now() : null)}
+        />
+        <RailButton
+          icon="albums"
+          label={`${item.episode_count} episodes`}
+          caption={`${item.episode_count} eps`}
+          onPress={() =>
+            router.push({
+              pathname: '/episodes',
+              params: { slug: item.series.slug, current: String(item.episode.id) },
+            })
+          }
+        />
+        <RailButton icon="arrow-redo" label="Share" caption="Share" onPress={() => shareEpisode(item)} />
+      </View>
+    </>
   );
 }
 
@@ -145,17 +191,27 @@ function RailButton({
   icon,
   label,
   caption,
+  selected,
   onPress,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   caption: string;
+  /** For a toggle (like, save): whether it's on. */
+  selected?: boolean;
   /** Without it the button shows, disabled. */
   onPress?: () => void;
 }) {
   return (
-    <Pressable role="button" accessibilityLabel={label} disabled={!onPress} onPress={onPress} style={styles.railButton}>
-      <Ionicons name={icon} size={32} color={colors.text} style={styles.shadow} />
+    <Pressable
+      role="button"
+      accessibilityLabel={label}
+      aria-selected={selected}
+      disabled={!onPress}
+      onPress={onPress}
+      style={styles.railButton}
+    >
+      <Ionicons name={icon} size={32} color={selected ? colors.accent : colors.text} style={styles.shadow} />
       <Text style={styles.railCaption}>{caption}</Text>
     </Pressable>
   );
@@ -247,6 +303,14 @@ const styles = StyleSheet.create({
     right: 12,
     bottom: 24,
     gap: 20,
+    alignItems: 'center',
+  },
+  toast: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    // Above the title block, and above the pager's "Next episode in" pill.
+    bottom: 196,
     alignItems: 'center',
   },
   railButton: {

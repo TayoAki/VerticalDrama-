@@ -9,6 +9,7 @@ import { LoadFailed, Loading } from '@/components/LoadStates';
 import { useLoad } from '@/components/useLoad';
 import { useViewerApi } from '@/session/SessionProvider';
 import { colors } from '@/theme';
+import { ContinueWatchingRow } from '@/watching/ContinueWatchingRow';
 
 import { SeriesCardTile } from './SeriesCardTile';
 
@@ -27,10 +28,22 @@ export function DiscoverScreen() {
         <Text role="heading" style={styles.heading}>
           Discover
         </Text>
-        {/* Settings' entry point until ticket 10 decides where it lives. */}
-        <Pressable role="button" accessibilityLabel="Settings" onPress={() => router.push('/settings')} hitSlop={12}>
-          <Ionicons name="settings-outline" size={24} color={colors.text} />
-        </Pressable>
+        <View style={styles.headerActions}>
+          <Pressable
+            role="button"
+            accessibilityLabel="My List"
+            onPress={() => router.push('/my-list')}
+            hitSlop={8}
+            style={({ pressed }) => [styles.myList, pressed && styles.pressed]}
+          >
+            <Ionicons name="bookmark" size={18} color={colors.text} />
+            <Text style={styles.myListLabel}>My List</Text>
+          </Pressable>
+          {/* Settings' entry point until ticket 10 decides where it lives. */}
+          <Pressable role="button" accessibilityLabel="Settings" onPress={() => router.push('/settings')} hitSlop={12}>
+            <Ionicons name="settings-outline" size={24} color={colors.text} />
+          </Pressable>
+        </View>
       </View>
       {discover.state === 'loading' ? <Loading /> : null}
       {discover.state === 'failed' ? (
@@ -52,6 +65,7 @@ function Sections({ sections }: { sections: DiscoverSection[] }) {
 
   return (
     <ScrollView contentContainerStyle={styles.sections}>
+      <ContinueWatchingRow />
       {sections.map((section) => (
         <View key={section.trope} style={styles.section}>
           <Text role="heading" style={styles.sectionHeading}>
@@ -85,6 +99,28 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 28,
     fontWeight: '800',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  myList: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+  },
+  myListLabel: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  pressed: {
+    opacity: 0.7,
   },
   sections: {
     paddingVertical: 12,

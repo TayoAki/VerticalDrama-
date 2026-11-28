@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { LoadFailed, Loading } from '@/components/LoadStates';
+import { EngagementProvider } from '@/engagement/Engagement';
 import { useLoad } from '@/components/useLoad';
 import { useViewerApi } from '@/session/SessionProvider';
 import { colors } from '@/theme';
@@ -35,8 +36,10 @@ function ForYouFeed({ fromEpisode }: { fromEpisode: string | undefined }) {
         <LoadFailed title="New stories are on their way." />
       ) : null}
       {feed.state === 'ready' && feed.data.items.length > 0 ? (
-        // A new feed (another `from_episode`) starts again from its first item.
-        <FeedPager key={fromEpisode ?? 'resume'} items={feed.data.items} />
+        <EngagementProvider>
+          {/* A new feed (another `from_episode`) starts again from its first item. */}
+          <FeedPager key={fromEpisode ?? 'resume'} items={feed.data.items} />
+        </EngagementProvider>
       ) : null}
     </View>
   );

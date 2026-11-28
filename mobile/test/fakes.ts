@@ -1,11 +1,13 @@
 import { ApiError, type ApiClient } from '@/api/client';
 import type {
   CastBallotRequest,
+  ContinueWatchingItem,
   DiscoverSection,
   EpisodeAccess,
   EpisodeSummary,
   FeedItem,
   FeedQuery,
+  LikeResponse,
   Playback,
   PlaybackRequest,
   ProgressRequest,
@@ -178,6 +180,14 @@ export type FakeCatalogue = {
    * Episode as granted (for this Viewer), 422 once closed, 409 after the Viewer voted.
    */
   votes?: Record<number, Vote>;
+  /**
+   * GET /my-list's Series, most recently saved first. PUT /series/{id}/save
+   * puts any Series the fake knows (from the feed, Discover or a Series page)
+   * at the front, and DELETE takes it out, as the backend does.
+   */
+  myList?: SeriesCard[];
+  /** GET /continue-watching's items. DELETE /continue-watching/{series_id} removes one. */
+  continueWatching?: ContinueWatchingItem[];
 };
 
 /**
@@ -193,8 +203,36 @@ export function createFakeApi({
   playback = {},
   revenueCat = createFakeRevenueCat(),
   votes = {},
+  myList = [],
+  continueWatching = [],
 }: FakeCatalogue = {}) {
   const votesByEpisode = new Map(Object.entries(votes).map(([episodeId, vote]) => [Number(episodeId), vote]));
+  // Likes the Viewer changed, by Episode id, over what the feed lists.
+  const likes = new Map<number, LikeResponse>();
+  let saved = myList.map((card) => ({ ...card, saved: true }));
+  let continuing = [...continueWatching];
+  const knownSeries: SeriesCard[] = [
+    ...feed.map((item) => item.series),
+    ...discover.flatMap((section) => section.series),
+    ...series.map((page) => page.series),
+    ...continueWatching.map((item) => item.series),
+  ];
+
+  function likesOf(episodeId: number): LikeResponse {
+    const item = feed.find((candidate) => candidate.episode.id === episodeId);
+    if (!item || item.episode.access === 'unavailable') {
+      throw new ApiError(404, { message: 'Not Found' });
+    }
+    return likes.get(episodeId) ?? { liked: item.liked, like_count: item.like_count };
+  }
+
+  function seriesCard(seriesId: number): SeriesCard {
+    const card = knownSeries.find((candidate) => candidate.id === seriesId);
+    if (!card) {
+      throw new ApiError(404, { message: 'Not Found' });
+    }
+    return card;
+  }
   const viewers = new Map<string, Viewer>();
   const viewerIdByInstall = new Map<string, string>();
   const viewerIdByToken = new Map<string, string>();
@@ -336,6 +374,54 @@ export function createFakeApi({
       };
       votesByEpisode.set(episodeId, counted);
       return { vote: asSeenByViewer(counted) };
+    }),
+
+    likeEpisode: jest.fn(async (token: string, episodeId: number) => {
+      viewerFor(token);
+      const was = likesOf(episodeId);
+      const now = was.liked ? was : { liked: true, like_count: was.like_count + 1 };
+      likes.set(episodeId, now);
+      return now;
+    }),
+
+    unlikeEpisode: jest.fn(async (token: string, episodeId: number) => {
+      viewerFor(token);
+      const was = likesOf(episodeId);
+      const now = was.liked ? { liked: false, like_count: was.like_count - 1 } : was;
+      likes.set(episodeId, now);
+      return now;
+    }),
+
+    saveToMyList: jest.fn(async (token: string, seriesId: number) => {
+      viewerFor(token);
+      const card = seriesCard(seriesId);
+      if (!saved.some((candidate) => candidate.id === seriesId)) {
+        saved = [{ ...card, saved: true }, ...saved];
+      }
+      return { saved: true };
+    }),
+
+    removeFromMyList: jest.fn(async (token: string, seriesId: number) => {
+      viewerFor(token);
+      seriesCard(seriesId);
+      saved = saved.filter((candidate) => candidate.id !== seriesId);
+      return { saved: false };
+    }),
+
+    getMyList: jest.fn(async (token: string) => {
+      viewerFor(token);
+      return { series: saved };
+    }),
+
+    getContinueWatching: jest.fn(async (token: string) => {
+      viewerFor(token);
+      return { items: continuing };
+    }),
+
+    removeFromContinueWatching: jest.fn(async (token: string, seriesId: number) => {
+      viewerFor(token);
+      seriesCard(seriesId);
+      continuing = continuing.filter((item) => item.series.id !== seriesId);
     }),
   } satisfies ApiClient;
 }

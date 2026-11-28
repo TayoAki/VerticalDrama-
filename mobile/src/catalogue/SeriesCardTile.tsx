@@ -9,8 +9,8 @@ import { Poster } from './Poster';
 
 const CARD_WIDTH = 132;
 
-/** One Series in a Discover row: poster, title, World and whether it's Live yet. */
-export function SeriesCardTile({ series }: { series: SeriesCard }) {
+/** One Series in a Discover row (or the My List grid): poster, title, World and whether it's Live yet. */
+export function SeriesCardTile({ series, width = CARD_WIDTH }: { series: SeriesCard; width?: number }) {
   const router = useRouter();
   const label = [
     series.title,
@@ -25,9 +25,9 @@ export function SeriesCardTile({ series }: { series: SeriesCard }) {
       role="link"
       accessibilityLabel={label}
       onPress={() => router.push({ pathname: '/series/[slug]', params: { slug: series.slug } })}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.card, { width }, pressed && styles.pressed]}
     >
-      <Poster title={series.title} url={series.poster_url} width={CARD_WIDTH} />
+      <Poster title={series.title} url={series.poster_url} width={width} />
       <Text style={styles.title} numberOfLines={1}>
         {series.title}
       </Text>
@@ -43,7 +43,6 @@ export function SeriesCardTile({ series }: { series: SeriesCard }) {
 
 const styles = StyleSheet.create({
   card: {
-    width: CARD_WIDTH,
     gap: 4,
   },
   pressed: {

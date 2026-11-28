@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Collection;
 final class Discover
 {
     /**
-     * Each Series comes with whether the Viewer has a Reminder on it (`reminded`).
+     * The Series come loaded for the Viewer's SeriesCards.
      *
      * @return list<DiscoverSection>
      */
@@ -24,7 +24,7 @@ final class Discover
         /** @var Collection<int, Series> $series */
         $series = Series::query()
             ->withCount('droppedEpisodes')
-            ->withExists(Series::remindedBy($viewer))
+            ->withExists(Series::cardStateOf($viewer))
             ->orderByRaw('case when status = ? then 0 else 1 end', [SeriesStatus::Live->value])
             ->orderBy('sort_order')
             ->orderBy('id')

@@ -92,6 +92,50 @@ it('plays the Cut the Viewer asks for', function () {
         ->assertJsonPath('cut', 'real');
 });
 
+it('falls back to the other Cut when the Cut asked for isn’t ready', function (CutStatus $real) {
+    $episode = episodeWithBothCuts(anime: CutStatus::Ready, real: $real);
+    actingAsViewer(Viewer::factory()->create(['preferred_cut' => 'real']));
+
+    $this->postJson("/api/v1/episodes/{$episode->id}/playback", ['cut' => 'real'])
+        ->assertOk()
+        ->assertJsonPath('cut', 'anime')
+        ->assertJsonPath('url', 'https://bunny.test/guid-anime/playlist.m3u8?expires=1796148000')
+        ->assertJsonPath('available_cuts', ['anime']);
+})->with([
+    'still processing' => CutStatus::Processing,
+    'failed to encode' => CutStatus::Failed,
+]);
+
+it('falls back to the only Cut when the Episode has none of the kind asked for', function () {
+    $episode = Episode::factory()->for(Series::factory()->live())
+        ->has(Cut::factory()->state(['kind' => CutKind::Real, 'bunny_video_id' => 'guid-real-only']))
+        ->create(['number' => 1]);
+    actingAsViewer();
+
+    $this->postJson("/api/v1/episodes/{$episode->id}/playback", ['cut' => 'anime'])
+        ->assertOk()
+        ->assertJsonPath('cut', 'real')
+        ->assertJsonPath('url', 'https://bunny.test/guid-real-only/playlist.m3u8?expires=1796148000')
+        ->assertJsonPath('available_cuts', ['real']);
+});
+
+it('plays the Cut a Viewer saved with PATCH /me on every later Episode', function () {
+    $series = Series::factory()->live()->create();
+    $episodes = collect([1, 2])->map(fn (int $number) => Episode::factory()->for($series)
+        ->withCut(CutKind::Anime, CutStatus::Ready)->withCut(CutKind::Real, CutStatus::Ready)
+        ->create(['number' => $number]));
+    actingAsViewer();
+
+    $this->patchJson('/api/v1/me', ['preferred_cut' => 'real'])->assertOk();
+
+    foreach ($episodes as $episode) {
+        $this->postJson("/api/v1/episodes/{$episode->id}/playback")
+            ->assertOk()
+            ->assertJsonPath('cut', 'real')
+            ->assertJsonPath('available_cuts', ['anime', 'real']);
+    }
+});
+
 it('rejects a Cut that is neither Anime nor Real', function () {
     $episode = episodeWithBothCuts(anime: CutStatus::Ready, real: CutStatus::Ready);
     actingAsViewer();

@@ -17,6 +17,16 @@ export function Root({ boundaries }: { boundaries?: Partial<Boundaries> }) {
         <SessionProvider>
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
             <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
+            <Stack.Screen
+              name="episodes"
+              options={{
+                presentation: 'formSheet',
+                sheetAllowedDetents: [0.5, 1],
+                sheetGrabberVisible: true,
+                sheetCornerRadius: 20,
+                contentStyle: { backgroundColor: colors.surface },
+              }}
+            />
           </Stack>
         </SessionProvider>
       </ThemeProvider>

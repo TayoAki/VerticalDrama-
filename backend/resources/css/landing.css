@@ -216,6 +216,27 @@ body {
     margin: 0;
 }
 
+/* The home page (/): only the card, centred, with the notice under it. */
+.landing--home {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+}
+
+.landing--home .card,
+.landing--home .notice {
+    position: static;
+    width: 100%;
+    max-width: 360px;
+}
+
+.landing--home .notice {
+    text-align: center;
+}
+
 @media (min-width: 900px) {
     .landing--desktop {
         display: flex;

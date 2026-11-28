@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domain\Access\EpisodeUnavailable;
 use App\Domain\Engagement\LikeEpisode;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\V1\LikesResource;
 use App\Models\Episode;
 use App\Models\Viewer;
 use Illuminate\Container\Attributes\CurrentUser;
@@ -32,6 +33,6 @@ final class LikeController extends Controller
             abort(404);
         }
 
-        return response()->json(['liked' => $likes->liked, 'like_count' => $likes->count]);
+        return response()->json(LikesResource::make($likes));
     }
 }

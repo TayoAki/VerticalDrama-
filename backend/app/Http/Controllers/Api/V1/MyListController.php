@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Engagement\MyList;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\V1\SavedResource;
 use App\Http\Resources\V1\SeriesCardResource;
 use App\Models\Series;
 use App\Models\Viewer;
@@ -24,7 +25,7 @@ final class MyListController extends Controller
     {
         $myList->add($viewer, $series);
 
-        return response()->json(['saved' => true]);
+        return response()->json(SavedResource::make(true));
     }
 
     /** DELETE /series/{id}/save */
@@ -32,6 +33,6 @@ final class MyListController extends Controller
     {
         $myList->remove($viewer, $series);
 
-        return response()->json(['saved' => false]);
+        return response()->json(SavedResource::make(false));
     }
 }
